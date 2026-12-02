@@ -8,6 +8,7 @@ import People from './People';
 import Chat from './Chat';
 import Manage from './Manage';
 import Settings from './Settings';
+import { setAmbientEnabled } from '../audio';
 import ProjectorPanel from './ProjectorPanel';
 import ProjectorOverlay from './ProjectorOverlay';
 import Tiles from './Tiles';
