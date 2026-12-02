@@ -23,7 +23,7 @@ export const AR = {
   role_owner: 'المدير', role_mod: 'مشرف', role_user: 'مشارك', you: 'أنت', offline: 'غير متصل',
   // أدوات
   tb_people: 'المشاركون', tb_mic: 'الميكروفون', tb_cam: 'الكاميرا', tb_share: 'مشاركة الشاشة', tb_chat: 'الدردشة', tb_projector: 'العارض',
-  tb_settings: 'الإعدادات', tb_lock: 'قفل الغرفة', tb_unlock: 'فتح الغرفة', tb_end: 'إنهاء الجلسة', tb_leave: 'مغادرة', tb_manage: 'الإدارة',
+  tb_settings: 'الإعدادات', tb_ambient: 'الأجواء', tb_lock: 'قفل الغرفة', tb_unlock: 'فتح الغرفة', tb_end: 'إنهاء الجلسة', tb_leave: 'مغادرة', tb_manage: 'الإدارة',
   confirm_end: 'إنهاء الجلسة للجميع؟ سيبطل الكود.', confirm_kick: 'إخراج {n} من الجلسة؟',
   reconnecting: 'انقطع الاتصال… جارٍ إعادة المحاولة',
   // مشاركون
@@ -89,7 +89,7 @@ export const EN: Record<Key, string> = {
   code_label: 'Session code', copy_invite: 'Copy invite link', copy_code: 'Copy code', copied: 'Copied ✓', locked_badge: '🔒 Locked',
   role_owner: 'Host', role_mod: 'Moderator', role_user: 'Participant', you: 'you', offline: 'offline',
   tb_people: 'People', tb_mic: 'Mic', tb_cam: 'Camera', tb_share: 'Share screen', tb_chat: 'Chat', tb_projector: 'Projector',
-  tb_settings: 'Settings', tb_lock: 'Lock room', tb_unlock: 'Unlock room', tb_end: 'End session', tb_leave: 'Leave', tb_manage: 'Manage',
+  tb_settings: 'Settings', tb_ambient: 'Ambience', tb_lock: 'Lock room', tb_unlock: 'Unlock room', tb_end: 'End session', tb_leave: 'Leave', tb_manage: 'Manage',
   confirm_end: 'End the session for everyone? The code will expire.', confirm_kick: 'Remove {n} from the session?',
   reconnecting: 'Connection lost… retrying',
   participants: 'Participants', promote: 'Make moderator', demote: 'Remove moderator', kick: 'Remove from session', dm: 'Private message',

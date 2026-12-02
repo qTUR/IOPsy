@@ -27,7 +27,7 @@ export default function Settings() {
         <div className="seg">{(['low', 'med', 'high'] as const).map((q) => <button key={q} className={settings.videoQuality === q ? 'sel' : ''} onClick={() => setSettings({ videoQuality: q })}>{t(q === 'low' ? 'vq_low' : q === 'med' ? 'vq_med' : 'vq_high')}</button>)}</div>
         <label>{t('set_gfx')}</label>
         <div className="seg">{(['min', 'low', 'high'] as const).map((q) => <button key={q} className={settings.gfx === q ? 'sel' : ''} onClick={() => setSettings({ gfx: q })}>{t(q === 'min' ? 'gfx_min' : q === 'low' ? 'gfx_low' : 'gfx_high')}</button>)}</div>
-        <label className="chk"><input type="checkbox" checked={settings.music} onChange={(e) => { setSettings({ music: e.target.checked }); setAmbientEnabled(e.target.checked); }} /> {t('set_music')}</label>
+        <label className="chk"><input type="checkbox" checked={settings.ambient} onChange={(e) => { setSettings({ ambient: e.target.checked }); setAmbientEnabled(e.target.checked); }} /> {t('set_music')}</label>
         <label>{t('set_volume')}</label>
         <input type="range" min={0} max={1} step={0.05} value={settings.volume} onChange={(e) => { const v = +e.target.value; setSettings({ volume: v }); setOutputVolume(v); }} />
       </div>

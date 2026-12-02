@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../store';
 import { joinRoom, startAsAdmin } from '../net';
-import { startAudio } from '../audio';
+import { startAudio, setAmbientEnabled } from '../audio';
 import { applyLang, useOpt, useT } from '../i18n';
 import { ABAYAS, BAGS, BEARDS, GLASSES, HAIRS, HEADS_F, HEADS_M, OUTERS, SHAYLAS, SHOES, SKINS, THOBES } from '../scene/avatarBuilder';
 
@@ -32,7 +32,7 @@ export default function Join() {
   const go = () => {
     if (!canGo) return;
     try { localStorage.setItem(SAVE, JSON.stringify({ name, look })); } catch { /* */ }
-    startAudio();
+    startAudio(); setAmbientEnabled(useGame.getState().settings.ambient);
     if (mode === 'admin') void startAsAdmin(password, name.trim(), look); else void joinRoom(code, name.trim(), look);
   };
   const other = settings.lang === 'ar' ? 'en' : 'ar';

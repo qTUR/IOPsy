@@ -19,14 +19,14 @@ export interface HsState { phase: 'idle' | 'counting' | 'hunting' | 'over'; join
 export interface RaceState { phase: 'idle' | 'countdown' | 'racing' | 'over'; joined: string[]; progress: Record<string, number>; finished: { id: string; t: number | null }[]; t0: number; countdown: number; goal: number; round: number; now: number }
 export const IDLE_RACE: RaceState = { phase: 'idle', joined: [], progress: {}, finished: [], t0: 0, countdown: 4, goal: 100, round: 0, now: 0 };
 export const IDLE_HS: HsState = { phase: 'idle', joined: [], seeker: null, found: [], t0: 0, counting: 15, hunting: 120, round: 0, now: 0, result: null };
-export interface Settings { lang: Lang; videoQuality: 'low' | 'med' | 'high'; gfx: 'min' | 'low' | 'high'; music: boolean; volume: number }
+export interface Settings { lang: Lang; videoQuality: 'low' | 'med' | 'high'; gfx: 'min' | 'low' | 'high'; ambient: boolean; volume: number }
 
 /** حالة لحظية (حركة الآخرين): خارج React لتجنّب إعادة الرسم كل إطار */
 export const live = new Map<string, { x: number; z: number; ry: number; mv: number; sit: number }>();
 (window as unknown as { __live: unknown }).__live = live;
 
 const loadSettings = (): Settings => {
-  const d: Settings = { lang: 'ar', videoQuality: 'med', gfx: matchMedia('(pointer:coarse)').matches ? 'low' : 'high', music: true, volume: 1 };
+  const d: Settings = { lang: 'ar', videoQuality: 'med', gfx: matchMedia('(pointer:coarse)').matches ? 'low' : 'high', ambient: false, volume: 1 };
   try { return { ...d, ...JSON.parse(localStorage.getItem('iopsy.settings') || '{}') }; } catch { return d; }
 };
 

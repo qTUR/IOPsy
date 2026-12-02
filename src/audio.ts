@@ -3,7 +3,7 @@ let ctx: AudioContext | null = null;
 let fireGain: GainNode | null = null;
 let master: GainNode | null = null;
 let music: HTMLAudioElement | null = null;
-let muted = false;
+let muted = true; // الأجواء مطفأة من البداية، المستخدم يشغّلها بزر
 
 function noiseBuffer(c: AudioContext, seconds = 3) {
   const b = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate), d = b.getChannelData(0);
@@ -36,7 +36,7 @@ export function startAudio() {
   };
   pop();
   // موسيقى
-  music = new Audio('/audio/Soundtrack.mp3'); music.loop = true; music.volume = 0.005; music.muted = muted;
+  music = new Audio('/audio/Soundtrack.mp3'); music.loop = true; music.volume = 0.05; music.muted = muted;
   void music.play().catch(() => {});
 }
 

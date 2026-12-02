@@ -43,7 +43,7 @@ function Toast() {
 
 function Toolbar() {
   const t = useT();
-  const { role, locked, perm, gperm } = useGame();
+  const { role, locked, perm, gperm, settings, setSettings } = useGame();
   const media = useGame((s) => s.media);
   const proj = useGame((s) => s.proj);
   const { panel, togglePanel, setProjFull } = useUI();
@@ -67,6 +67,7 @@ function Toolbar() {
       <B ic="🎞" label={t('tb_projector')} on={panel === 'proj' || proj.mode !== 'idle'} onClick={() => (proj.mode !== 'idle' && panel === 'proj' ? setProjFull(true) : togglePanel('proj'))} />
       <B ic="🎲" label={t('tb_games')} on={panel === 'games'} onClick={() => togglePanel('games')} />
       {staff && <B ic="🛡" label={t('tb_manage')} on={panel === 'manage'} onClick={() => togglePanel('manage')} />}
+      <B ic={settings.ambient ? '🔊' : '🔈'} label={t('tb_ambient')} on={settings.ambient} onClick={() => { const v = !settings.ambient; setSettings({ ambient: v }); setAmbientEnabled(v); }} />
       <B ic="⚙" label={t('tb_settings')} on={panel === 'settings'} onClick={() => togglePanel('settings')} />
       <i className="sep" />
       {role === 'owner' && <B ic={locked ? '🔒' : '🔓'} label={locked ? t('tb_unlock') : t('tb_lock')} on={locked} onClick={() => adminAct(locked ? 'unlock' : 'lock')} />}
