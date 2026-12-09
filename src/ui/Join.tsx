@@ -72,6 +72,9 @@ export default function Join() {
           <button className={!f ? 'sel' : ''} onClick={() => setLook({ g: 'm' })}>{t('man')}</button>
           <button className={f ? 'sel' : ''} onClick={() => setLook({ g: 'f' })}>{t('woman')}</button>
         </div>
+        <div className="looks">
+          {[0, 1].map((i) => <button key={i} className={(look.c === 1 ? 1 : 0) === i ? 'sel' : ''} aria-pressed={(look.c === 1 ? 1 : 0) === i} aria-label={`${t('look')} ${i + 1}`} onClick={() => setLook({ c: i })}><img src={`/looks/${look.g}${i}.jpg`} alt="" /></button>)}
+        </div>
         </div>
         <div className="card-foot">
           <button className="go" disabled={!canGo} onClick={go}>{busy ? t('entering') : mode === 'admin' ? t('start_session') : t('enter_camp')}</button>

@@ -5,8 +5,8 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { BuiltAvatar, EmoteName, Look } from './avatarBuilder';
 
 const cache = new Map<string, Promise<THREE.Object3D>>();
-const load = (g: 'm' | 'f') => {
-  const url = g === 'f' ? '/models/woman.glb' : '/models/man.glb';
+const load = (g: 'm' | 'f', c = 0) => {
+  const url = `/models/${g === 'f' ? 'woman' : 'man'}${c === 1 ? '2' : ''}.glb`; // c: رقم الشكل (0 أو 1)
   if (!cache.has(url)) cache.set(url, new GLTFLoader().loadAsync(url).then((r) => {
     r.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; const mat = m.material as THREE.MeshStandardMaterial; mat.metalness = 0; mat.roughness = Math.max(mat.roughness, 0.75); } });
     return r.scene;
@@ -32,7 +32,7 @@ export function buildGlbAvatar(look: Look): BuiltAvatar {
   const root = new THREE.Group();
   const rig: Partial<Record<BoneKey, Rig>> = {};
   let hipY = 0, ready = false, armDown = 0.6;
-  void load(look.g).then((src) => {
+  void load(look.g, look.c).then((src) => {
     const model = clone(src);
     root.add(model); root.updateMatrixWorld(true);
     const rootQi = root.getWorldQuaternion(new THREE.Quaternion()).invert();

@@ -17,7 +17,7 @@ const liveAvatars = new Set<THREE.Object3D>();
 
 /** شخصية كرتونية كاملة الجسم، حركتها بالكود */
 const Avatar = forwardRef<AvatarHandle, { look: Look; spin?: boolean }>(function Avatar({ look, spin }, ref) {
-  const built = useMemo(() => buildGlbAvatar(look), [look.g]); // eslint-disable-line react-hooks/exhaustive-deps
+  const built = useMemo(() => buildGlbAvatar(look), [look.g, look.c]); // eslint-disable-line react-hooks/exhaustive-deps
   const holder = useRef<THREE.Group>(null);
   const st = useRef({ moving: false, speed: 1 });
   // تحرير الأشكال المدموجة الخاصة بالمظهر عند تغيّره أو إزالة الشخصية (الخامات والأشكال المشتركة تبقى)
