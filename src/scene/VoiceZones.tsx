@@ -1,0 +1,71 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import * as THREE from 'three';
+import { useGame, type Zone } from '../store';
+import { useT, type Key } from '../i18n';
+import { colliders } from './terrain';
+import { cushion, sadu, wood } from './fabrics';
+import { player } from './Player';
+
+const NAME: Record<string, Key> = { duo1: 'vz_duo', duo2: 'vz_duo', group: 'vz_group', table: 'vz_table' };
+
+function chessTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
+  for (let i = 0; i < 64; i++) { x.fillStyle = (i + (i >> 3)) % 2 ? '#3a2416' : '#ecd9b0'; x.fillRect((i & 7) * 16, (i >> 3) * 16, 16, 16); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
+}
+
+/** جلسة صوت خاصة: سجادة بأعمدة وحبال، مساند، ولافتة تبيّن العدد. العضوية يحددها الخادم. */
+function ZoneSpot({ z }: { z: Zone }) {
+  const t = useT();
+  const n = useGame((s) => Object.values(s.voice.in).filter((v) => v === z.id).length);
+  const mine = useGame((s) => s.voice.in[s.myId] === z.id);
+  const [near, setNear] = useState(false);
+  useFrame(() => { const d = Math.hypot(player.pos.x - z.x, player.pos.z - z.z) < 22; if (d !== near) setNear(d); });
+  const rug = useMemo(() => sadu([z.h, z.h * 0.75]), [z.h]), wd = useMemo(() => wood(), []), board = useMemo(chessTex, []);
+  const cush = useMemo(() => cushion(z.kind === 'near' ? '#1f4d4a' : '#8f1d1d'), [z.kind]);
+  const table = z.id === 'table';
+  useEffect(() => {
+    if (!table) return; const c = { x: z.x, z: z.z, r: 0.55 }; colliders.circles.push(c);
+    return () => { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); };
+  }, [table, z.x, z.z]);
+  const seats = z.id === 'group' ? 8 : 2, ring = z.id === 'group' ? z.h - 0.75 : 0.95;
+  const p = z.h - 0.08;
+  return (
+    <group position={[z.x, 0, z.z]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]} receiveShadow><planeGeometry args={[z.h * 2 + 0.3, z.h * 2 + 0.3]} /><meshStandardMaterial color={mine ? '#e3b45a' : '#2a1a12'} roughness={1} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]} receiveShadow><planeGeometry args={[z.h * 2, z.h * 2]} /><meshStandardMaterial map={rug} roughness={1} /></mesh>
+      {[[-p, -p], [p, -p], [-p, p], [p, p]].map(([x, zz], i) => (
+        <group key={i} position={[x, 0, zz]}>
+          <mesh position={[0, 0.55, 0]} castShadow><cylinderGeometry args={[0.045, 0.06, 1.1, 10]} /><meshStandardMaterial map={wd} roughness={0.9} /></mesh>
+          <mesh position={[0, 1.16, 0]}><sphereGeometry args={[0.085, 12, 10]} /><meshStandardMaterial color="#ffe2a8" emissive="#ffb45a" emissiveIntensity={mine ? 2.4 : 1.1} /></mesh>
+        </group>
+      ))}
+      {/* حبال على ثلاث جهات؛ الجهة الأمامية (+z) مدخل */}
+      {[[0, -p, 0], [-p, 0, Math.PI / 2], [p, 0, Math.PI / 2]].map(([x, zz, ry], i) => (
+        <mesh key={i} position={[x, 0.82, zz]} rotation={[0, ry, 0]}><boxGeometry args={[p * 2, 0.035, 0.035]} /><meshStandardMaterial color="#c9a46a" roughness={1} /></mesh>
+      ))}
+      {Array.from({ length: seats }, (_, i) => { const a = (i / seats) * Math.PI * 2 + (seats === 2 ? Math.PI / 2 : 0); return (
+        <mesh key={i} position={[Math.cos(a) * ring, 0.13, Math.sin(a) * ring]} rotation={[0, -a, 0]} castShadow receiveShadow><boxGeometry args={[0.62, 0.2, 0.78]} /><meshStandardMaterial map={cush} roughness={0.95} /></mesh>); })}
+      {table && <>
+        <mesh position={[0, 0.2, 0]} castShadow><cylinderGeometry args={[0.36, 0.42, 0.4, 20]} /><meshStandardMaterial map={wd} roughness={0.85} /></mesh>
+        <mesh position={[0, 0.43, 0]} castShadow><boxGeometry args={[0.78, 0.06, 0.78]} /><meshStandardMaterial map={wd} roughness={0.8} /></mesh>
+        <mesh position={[0, 0.465, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[0.66, 0.66]} /><meshStandardMaterial map={board} roughness={0.6} /></mesh>
+      </>}
+      {near && (
+        <Html position={[0, 2.75, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+          <div className={'board-label vz' + (mine ? ' in' : '')}>
+            <b>{t(NAME[z.id] ?? 'vz_duo')} <i>{n}/{z.cap}</i></b>
+            <small>{n >= z.cap && !mine ? t('vz_full') : t(z.kind === 'near' ? 'vz_near' : 'vz_private')}</small>
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+export default function VoiceZones() {
+  const zones = useGame((s) => s.voice.zones);
+  return <>{zones.map((z) => <ZoneSpot key={z.id} z={z} />)}</>;
+}

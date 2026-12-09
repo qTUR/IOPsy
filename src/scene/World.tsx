@@ -1,3 +1,4 @@
+import VoiceZones from './VoiceZones';
 import { lazy, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Sky, Environment, Lightformer } from '@react-three/drei';
@@ -121,6 +122,7 @@ export default function World({ onReady }: { onReady?: () => void }) {
       <FirePit position={[0, 0, 3]} />
       <LightPosts center={[0, 3]} radius={11} />
       {phase === 'play' && <SigaBoard />}
+      {phase === 'play' && <VoiceZones />}
       <RaceTrack />
       <Camel position={[16, 0, 2]} rotation={-1.2} />
       <Camel position={[-17, 0, 7]} rotation={1.9} anim="Idle_02" />

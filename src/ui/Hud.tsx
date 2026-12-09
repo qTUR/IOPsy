@@ -102,6 +102,14 @@ function Toolbar() {
   );
 }
 
+/** شريط يبيّن من يسمعك الآن: جلسة خاصة، طاولة، أو صوت محيطي */
+function VoiceChip() {
+  const t = useT();
+  const kind = useGame((s) => s.voice.zones.find((z) => z.id === s.voice.in[s.myId])?.kind), mode = useGame((s) => s.voice.mode);
+  if (!kind && mode !== 'near') return null;
+  return <div className={'voicechip' + (kind ? ' in' : '')}><Icon n={kind === 'private' ? 'lock' : 'sound-on'} size={15} />{t(kind === 'private' ? 'vz_in_private' : kind === 'near' ? 'vz_in_near' : 'voice_near_on')}</div>;
+}
+
 export default function Hud() {
   const t = useT();
   const { conn } = useGame();
@@ -114,6 +122,7 @@ export default function Hud() {
       <div className="topstack">
         {conn.status === 'reconnecting' && <div className="reconnect">{t('reconnecting')}</div>}
         <Toast />
+        <VoiceChip />
         <GameHud />
         <Suspense fallback={null}><RaceHud /></Suspense>
         <Tiles />

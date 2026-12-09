@@ -12,7 +12,8 @@ const KINDS: { w: keyof Perm; ic: IconName; off: IconName; key: Key; gkey: Key }
 /** لوحة إدارة الوسائط (للمدير والمشرفين): كتم الجميع + تقييد الميكروفون/الكاميرا/المشاركة */
 export default function Manage() {
   const t = useT();
-  const { players, myId, role, gperm } = useGame();
+  const { players, myId, role, gperm, voice } = useGame();
+  const gcap = voice.zones.find((z) => z.id === 'group')?.cap ?? 6;
   const targets = Object.values(players).filter((p) => p.id !== myId && (role === 'owner' ? p.role !== 'owner' : p.role === 'user'));
   return (
     <div className="panel manage">
@@ -27,6 +28,14 @@ export default function Manage() {
             </div>
           ))}
         </div>
+        {role === 'owner' && <div className="mg-sec">
+          <div className="sw-row"><span><Icon n="sound-on" size={18} />{t('voice_mode')}</span>
+            <div className="seg sm">{(['global', 'near'] as const).map((v) => <button key={v} className={voice.mode === v ? 'sel' : ''} aria-pressed={voice.mode === v} onClick={() => act('voice', { v })}>{t(v === 'near' ? 'voice_near' : 'voice_global')}</button>)}</div>
+          </div>
+          <div className="sw-row"><span><Icon n="people" size={18} />{t('group_cap')}</span>
+            <div className="stepper"><button aria-label="−" disabled={gcap <= 2} onClick={() => act('groupcap', { n: gcap - 1 })}>−</button><b>{gcap}</b><button aria-label="+" disabled={gcap >= 12} onClick={() => act('groupcap', { n: gcap + 1 })}>+</button></div>
+          </div>
+        </div>}
         <div className="mg-list">
           {targets.length === 0 && <div className="empty"><Icon n="people" size={28} /><p>{t('mng_empty')}</p></div>}
           {targets.map((p) => (

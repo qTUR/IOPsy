@@ -1,10 +1,12 @@
 // الصوت والكاميرا ومشاركة الشاشة عبر LiveKit (SFU) — لا يوجد اتصال نظير-لنظير بين المشاركين.
+import { hearGain } from './hearing';
+import { myPos } from './net';
 import type { Room, Track, RemoteTrack, RemoteParticipant, LocalTrackPublication, LocalVideoTrack } from 'livekit-client';
 // livekit-client (~0.6 ميغا) تُحمَّل عند دخول الغرفة فقط، لا مع شاشة الدخول
 type LKMod = typeof import('livekit-client');
 let LK: LKMod | null = null;
 const loadLK = async () => (LK ??= await import('livekit-client'));
-import { useGame } from './store';
+import { useGame, live } from './store';
 import { t } from './i18n';
 
 export const trackRefs = new Map<string, { cam?: Track; screen?: Track; screenAudio?: Track }>();
@@ -54,9 +56,9 @@ export async function connectMedia(token: string) {
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   room = r;
-  r.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _pub, participant) => {
+  r.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub, participant) => {
     if (track.kind === Track.Kind.Audio) {
-      const el = track.attach() as HTMLMediaElement; el.style.display = 'none'; el.volume = useGame.getState().settings.volume; document.body.appendChild(el);
+      const el = track.attach() as HTMLMediaElement; el.style.display = 'none'; el.dataset.src = pub.source; el.volume = useGame.getState().settings.volume; document.body.appendChild(el);
       audioEls.set(participant.identity, [...(audioEls.get(participant.identity) || []), el]);
     }
     refreshRemote(participant);
@@ -176,3 +178,18 @@ export async function publishCam(track: LocalVideoTrack, bg: CamBg) {
   try { await room.localParticipant.publishTrack(track, { source: LK!.Track.Source.Camera }); } catch (e) { track.stop(); S.notify((e as Error).message, 'warn'); }
   syncLocal();
 }
+
+// ===== من أسمع: جلسات خاصة + صوت محيطي =====
+/** يلغي الاشتراك في ميكروفون من لا يحق لي سماعه (فلا يصلني صوته أصلًا) ويضبط الشدّة بالمسافة */
+function applyHearing() {
+  const r = room; if (!r || !LK) return;
+  const S = useGame.getState(), base = S.settings.volume;
+  r.remoteParticipants.forEach((rp) => {
+    const them = live.get(rp.identity), g = them ? hearGain(S.voice, S.myId, myPos, rp.identity, them) : 1;
+    const pub = rp.getTrackPublication(LK!.Track.Source.Microphone);
+    if (pub && pub.isDesired !== g > 0) pub.setSubscribed(g > 0);
+    (audioEls.get(rp.identity) || []).forEach((e) => { e.volume = base * (e.dataset.src === 'microphone' ? g : 1); });
+  });
+}
+// shortcut: الخصوصية تُفرض في العميل؛ عميل معدَّل قد يشترك بنفسه. للترقية: صلاحيات اشتراك من الخادم عبر LiveKit.
+setInterval(applyHearing, 250);

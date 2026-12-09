@@ -4,6 +4,9 @@ import { DEFAULT_LOOK, DEFAULT_LOOK_F, Look } from './scene/avatarBuilder';
 export type Role = 'owner' | 'mod' | 'user';
 export type Perm = { mic: boolean; cam: boolean; screen: boolean };
 export interface Remote { id: string; name: string; look: Look; role: Role; on: boolean; perm: Perm }
+export interface Zone { id: string; kind: 'private' | 'near'; x: number; z: number; h: number; cap: number }
+export interface Voice { mode: 'global' | 'near'; zones: Zone[]; in: Record<string, string> }
+export const IDLE_VOICE: Voice = { mode: 'global', zones: [], in: {} };
 export interface ChatMsg { id: string; name: string; text: string; ts: number; dm?: { to: string; toName: string } }
 export interface Proj {
   mode: 'idle' | 'pdf' | 'screen' | 'video';
@@ -67,6 +70,7 @@ interface State {
   perm: Perm;
   gperm: Perm;
   proj: Proj;
+  voice: Voice;
   media: { mic: boolean; cam: boolean; screen: boolean; speaking: Record<string, boolean>; micOn: Record<string, boolean>; v: number; error?: string; state: 'off' | 'connecting' | 'on' };
   toast: { text: string; until: number; kind: 'info' | 'warn' } | null;
   games: { siga: SigaState | null; hs: HsState; race: RaceState };
@@ -81,7 +85,7 @@ interface State {
 export const useGame = create<State>((set) => ({
   phase: 'join', mode: 'user', name: '', look: DEFAULT_LOOK, settings: loadSettings(),
   conn: { status: 'idle' }, myId: '', role: 'user', roomCode: '', locked: false, token: '', players: {}, chat: [], says: {},
-  perm: { mic: true, cam: true, screen: false }, gperm: { mic: true, cam: true, screen: true }, proj: IDLE_PROJ,
+  perm: { mic: true, cam: true, screen: false }, gperm: { mic: true, cam: true, screen: true }, proj: IDLE_PROJ, voice: IDLE_VOICE,
   media: { mic: false, cam: false, screen: false, speaking: {}, micOn: {}, v: 0, state: 'off' },
   toast: null,
   games: { siga: null, hs: IDLE_HS, race: IDLE_RACE },

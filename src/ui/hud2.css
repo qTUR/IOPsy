@@ -118,3 +118,11 @@
 .cp-bgs button { flex: 1 1 28%; min-height: 44px; padding: 6px 10px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 14px var(--font); cursor: pointer; }
 .cp-bgs button.on { background: var(--gold); color: var(--on-gold); border-color: var(--gold); } .cp-bgs button:disabled { opacity: .6; cursor: default; }
 .cp-f { display: flex; gap: 8px; } .cp-f .bigbtn { flex: 1; }
+
+/* ===== جلسات الصوت ===== */
+.voicechip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 999px; background: var(--surface-1); border: 1px solid var(--line-strong); color: var(--text); font-weight: 700; font-size: 13px; pointer-events: none !important; }
+.voicechip.in { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.board-label.vz b i { font: 700 13px var(--font); color: var(--text-2); margin-inline-start: 6px; } .board-label.vz.in { border-color: var(--gold); }
+.seg.sm { flex: 0 0 auto; } .seg.sm button { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }
+.stepper { display: inline-flex; align-items: center; gap: 10px; } .stepper b { min-width: 22px; text-align: center; }
+.stepper button { width: 36px; height: 36px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 18px; font-weight: 700; cursor: pointer; } .stepper button:disabled { opacity: .4; cursor: default; }

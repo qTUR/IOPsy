@@ -1,5 +1,5 @@
 // اتصال الخادم: يدخل الغرفة، يزامن الشخصيات والصلاحيات والعارض، ويعيد الاتصال تلقائيًا
-import { useGame, live, IDLE_PROJ, IDLE_HS, IDLE_RACE, type Remote, type Perm } from './store';
+import { useGame, live, IDLE_PROJ, IDLE_VOICE, IDLE_HS, IDLE_RACE, type Remote, type Perm } from './store';
 import type { EmoteName, Look } from './scene/avatarBuilder';
 import { t, ERR_KEY, type Key } from './i18n';
 import { connectMedia, disconnectMedia, forceStop } from './media';
@@ -28,7 +28,7 @@ function applyWelcome(m: any) {
   live.clear();
   for (const p of m.players) { players[p.id] = mkRemote(p); live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit }); }
   const mine = players[m.id];
-  useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ });
+  useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ, voice: m.voice ?? IDLE_VOICE });
   setSkew(m.now);
   useGame.setState({ games: { siga: m.games?.siga ?? null, hs: m.games?.hs ?? IDLE_HS, race: m.games?.race ?? IDLE_RACE } });
   if (m.lk?.token) void connectMedia(m.lk.token);
@@ -67,6 +67,7 @@ function handle(m: any) {
       useGame.setState({ games: { ...S.games, [m.g]: m.s } as typeof S.games }); break;
     }
     case 'locked': useGame.setState({ locked: m.v }); break;
+    case 'voice': useGame.setState({ voice: { mode: m.mode, zones: m.zones, in: m.in } }); break;
     case 'chat': {
       const msg = { id: m.id, name: m.name, text: m.text, ts: m.ts };
       useGame.setState({ chat: [...S.chat.slice(-119), msg], says: { ...S.says, [m.id]: { text: m.text, until: Date.now() + 6500 } } }); break;
@@ -89,7 +90,7 @@ function handle(m: any) {
 function toLobby(msg: string) {
   useGame.setState({ games: { siga: null, hs: IDLE_HS, race: IDLE_RACE } });
   sessionStorage.removeItem(TOKEN_KEY); live.clear(); disconnectMedia();
-  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, conn: { status: 'idle', error: msg || undefined } });
+  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, conn: { status: 'idle', error: msg || undefined } });
 }
 
 function open(first: object): Promise<void> {
@@ -135,7 +136,9 @@ export async function joinRoom(code: string, name: string, look: Look) {
 export function leave() { intentionalClose = true; try { ws?.send(JSON.stringify({ t: 'leave' })); } catch { /* */ } ws?.close(); toLobby(''); }
 
 const send = (m: object) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
-export const sendMove = (x: number, z: number, ry: number, mv: boolean, sit: boolean) => send({ t: 'm', x, z, ry, mv: mv ? 1 : 0, sit: sit ? 1 : 0 });
+/** آخر موضع لي (لحساب من أسمع) */
+export const myPos = { x: 0, z: 16 };
+export const sendMove = (x: number, z: number, ry: number, mv: boolean, sit: boolean) => { myPos.x = x; myPos.z = z; send({ t: 'm', x, z, ry, mv: mv ? 1 : 0, sit: sit ? 1 : 0 }); };
 export const sendChat = (text: string) => send({ t: 'chat', text });
 export const sendDm = (to: string, text: string) => send({ t: 'dm', to, text });
 export const sendEmote = (n: EmoteName) => send({ t: 'emote', n });

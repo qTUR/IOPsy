@@ -75,6 +75,25 @@ function newCode() {
   }
   throw new Error('code space exhausted');
 }
+// ===== جلسات الصوت الخاصة: الخادم مرجع العضوية (مربع على الخريطة، سعة محدودة) =====
+// kind=private: لا يسمعهم أحد خارج المربع. kind=near: يسمعهم القريب فقط (طاولة لاعبَين).
+const ZONES = [
+  { id: 'duo1', kind: 'private', x: 9, z: 17, h: 1.5, cap: 2 },
+  { id: 'duo2', kind: 'private', x: -9, z: 18, h: 1.5, cap: 2 },
+  { id: 'group', kind: 'private', x: -14, z: -3, h: 3, cap: 6 },
+  { id: 'table', kind: 'near', x: 13, z: 11, h: 1.5, cap: 2 },
+];
+const zoneCap = (room, z) => (z.id === 'group' ? room.groupCap : z.cap);
+function voiceMsg(room) {
+  const inn = {}; for (const q of room.players.values()) if (q.zone) inn[q.id] = q.zone;
+  return { t: 'voice', mode: room.voiceMode, zones: ZONES.map((z) => ({ ...z, cap: zoneCap(room, z) })), in: inn };
+}
+function updateZone(room, p) {
+  const z = ZONES.find((z) => Math.abs(p.x - z.x) <= z.h && Math.abs(p.z - z.z) <= z.h);
+  let id = z ? z.id : null;
+  if (id && p.zone !== id) { let n = 0; for (const q of room.players.values()) if (q.zone === id) n++; if (n >= zoneCap(room, z)) id = null; } // ممتلئة: يبقى خارجها
+  if (id !== (p.zone ?? null)) { p.zone = id; toRoom(room, voiceMsg(room)); }
+}
 const pub = (p) => ({ id: p.id, name: p.name, look: p.look, role: p.role, x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit, on: !p.gone, perm: effPerm(null, p) });
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 function toRoom(room, m, exceptId) { const s = JSON.stringify(m); for (const p of room.players.values()) if (!p.gone && p.id !== exceptId && p.ws?.readyState === 1) p.ws.send(s); }
@@ -122,7 +141,7 @@ function endRoom(room, why = 'ended') {
 }
 async function welcome(room, p) {
   const lk = livekitRunning() ? { token: await makeToken(room.code, p, effPerm(room, p)) } : null;
-  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, lk, now: Date.now(), games: gamesSnapshot(room) };
+  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
 }
 
 // ---------- HTTP ----------
@@ -220,7 +239,7 @@ server.on('upgrade', (req, socket, head) => {
   else socket.destroy();
 });
 const ipOf = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-const newRoom = (code) => ({ code, locked: false, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
+const newRoom = (code) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
 
 /** هل يحق للمنفّذ تعديل صلاحيات الهدف؟ المشرف: على المشاركين فقط، ولا يتجاوز قيود المدير */
 const canTouch = (actor, target) => actor.role === 'owner' ? target.role !== 'owner' : actor.role === 'mod' && target.role === 'user';
@@ -233,6 +252,8 @@ async function handleAct(room, p, m) {
   switch (m.a) {
     // ---- للمدير فقط ----
     case 'lock': case 'unlock': if (!owner) return deny(); room.locked = m.a === 'lock'; return toRoom(room, { t: 'locked', v: room.locked });
+    case 'voice': if (!owner) return deny(); room.voiceMode = m.v === 'near' ? 'near' : 'global'; return toRoom(room, voiceMsg(room));
+    case 'groupcap': if (!owner) return deny(); room.groupCap = clamp(parseInt(m.n, 10) || 6, 2, 12); return toRoom(room, voiceMsg(room));
     case 'end': if (!owner) return deny(); return endRoom(room, 'ended');
     case 'promote': case 'demote': {
       if (!owner) return deny(); if (!target || target.role === 'owner') return;
@@ -366,7 +387,7 @@ wss.on('connection', (ws, req) => {
         if (![m.x, m.z, m.ry].every(Number.isFinite)) return;
         if (movementLocked(room, p.id)) return;
         const d = Math.hypot(m.x, m.z); const k = d > BOUND ? BOUND / d : 1;
-        p.x = m.x * k; p.z = m.z * k; p.ry = m.ry; p.mv = m.mv ? 1 : 0; p.sit = m.sit ? 1 : 0; p.dirty = true; return;
+        p.x = m.x * k; p.z = m.z * k; p.ry = m.ry; p.mv = m.mv ? 1 : 0; p.sit = m.sit ? 1 : 0; p.dirty = true; updateZone(room, p); return;
       }
       case 'chat': {
         const now = Date.now(); if (now - p.lastChat < 500) return; p.lastChat = now;
