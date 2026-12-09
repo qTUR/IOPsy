@@ -126,3 +126,9 @@
 .seg.sm { flex: 0 0 auto; } .seg.sm button { min-height: 36px; padding: 4px 12px; font-size: 13px; flex: 0 0 auto; }
 .stepper { display: inline-flex; align-items: center; gap: 10px; } .stepper b { min-width: 22px; text-align: center; }
 .stepper button { width: 36px; height: 36px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 18px; font-weight: 700; cursor: pointer; } .stepper button:disabled { opacity: .4; cursor: default; }
+.drawbtn { position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 20px; border-radius: 999px; border: 0; background: var(--gold); color: var(--on-gold); font: 700 15px var(--font); cursor: pointer; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.draw-card { width: min(760px, 100%); } .draw-cv { width: 100%; aspect-ratio: 4 / 3; max-height: 62dvh; border-radius: var(--r-m); background: #fff; touch-action: none; cursor: crosshair; }
+.draw-info { text-align: center; font-weight: 700; color: var(--text); } .draw-info b { color: var(--gold2); font-size: 20px; }
+.draw-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.draw-c { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--line-strong); cursor: pointer; } .draw-c.on { outline: 3px solid var(--gold); outline-offset: 2px; }
+.draw-b { min-height: 40px; padding: 6px 16px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: 700 14px var(--font); cursor: pointer; } .draw-b.gold { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }

@@ -16,7 +16,7 @@ function chessTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
 }
 
-/** جلسة صوت خاصة: سجادة بأعمدة وحبال، مساند، ولافتة تبيّن العدد. العضوية يحددها الخادم. */
+/** جلسة صوت خاصة: سجادة بأربعة فوانيس، مساند، ولافتة تبيّن العدد. العضوية يحددها الخادم. */
 function ZoneSpot({ z }: { z: Zone }) {
   const t = useT();
   const n = useGame((s) => Object.values(s.voice.in).filter((v) => v === z.id).length);
@@ -41,10 +41,6 @@ function ZoneSpot({ z }: { z: Zone }) {
           <mesh position={[0, 0.55, 0]} castShadow><cylinderGeometry args={[0.045, 0.06, 1.1, 10]} /><meshStandardMaterial map={wd} roughness={0.9} /></mesh>
           <mesh position={[0, 1.16, 0]}><sphereGeometry args={[0.085, 12, 10]} /><meshStandardMaterial color="#ffe2a8" emissive="#ffb45a" emissiveIntensity={mine ? 2.4 : 1.1} /></mesh>
         </group>
-      ))}
-      {/* حبال على ثلاث جهات؛ الجهة الأمامية (+z) مدخل */}
-      {[[0, -p, 0], [-p, 0, Math.PI / 2], [p, 0, Math.PI / 2]].map(([x, zz, ry], i) => (
-        <mesh key={i} position={[x, 0.82, zz]} rotation={[0, ry, 0]}><boxGeometry args={[p * 2, 0.035, 0.035]} /><meshStandardMaterial color="#c9a46a" roughness={1} /></mesh>
       ))}
       {Array.from({ length: seats }, (_, i) => { const a = (i / seats) * Math.PI * 2 + (seats === 2 ? Math.PI / 2 : 0); return (
         <mesh key={i} position={[Math.cos(a) * ring, 0.13, Math.sin(a) * ring]} rotation={[0, -a, 0]} castShadow receiveShadow><boxGeometry args={[0.62, 0.2, 0.78]} /><meshStandardMaterial map={cush} roughness={0.95} /></mesh>); })}

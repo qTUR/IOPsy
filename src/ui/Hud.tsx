@@ -8,6 +8,7 @@ import People from './People';
 import Chat from './Chat';
 import Settings from './Settings';
 import { setAmbientEnabled } from '../audio';
+import DrawBoard from './DrawBoard';
 import Tiles from './Tiles';
 import GameHud from './GameHud';
 import { canShareScreen } from '../input';
@@ -127,6 +128,7 @@ export default function Hud() {
         <Suspense fallback={null}><RaceHud /></Suspense>
         <Tiles />
       </div>
+      <DrawBoard />
       <div className="dock">
         <Suspense fallback={null}>
           {panel === 'people' && <People />}

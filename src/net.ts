@@ -1,4 +1,5 @@
 // اتصال الخادم: يدخل الغرفة، يزامن الشخصيات والصلاحيات والعارض، ويعيد الاتصال تلقائيًا
+import { onDraw } from './draw';
 import { useGame, live, IDLE_PROJ, IDLE_VOICE, IDLE_HS, IDLE_RACE, type Remote, type Perm } from './store';
 import type { EmoteName, Look } from './scene/avatarBuilder';
 import { t, ERR_KEY, type Key } from './i18n';
@@ -67,6 +68,7 @@ function handle(m: any) {
       useGame.setState({ games: { ...S.games, [m.g]: m.s } as typeof S.games }); break;
     }
     case 'locked': useGame.setState({ locked: m.v }); break;
+    case 'draw': onDraw(m); break;
     case 'voice': useGame.setState({ voice: { mode: m.mode, zones: m.zones, in: m.in } }); break;
     case 'chat': {
       const msg = { id: m.id, name: m.name, text: m.text, ts: m.ts };
@@ -139,6 +141,7 @@ const send = (m: object) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m
 /** آخر موضع لي (لحساب من أسمع) */
 export const myPos = { x: 0, z: 16 };
 export const sendMove = (x: number, z: number, ry: number, mv: boolean, sit: boolean) => { myPos.x = x; myPos.z = z; send({ t: 'm', x, z, ry, mv: mv ? 1 : 0, sit: sit ? 1 : 0 }); };
+export const sendDraw = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'draw', a, ...extra });
 export const sendChat = (text: string) => send({ t: 'chat', text });
 export const sendDm = (to: string, text: string) => send({ t: 'dm', to, text });
 export const sendEmote = (n: EmoteName) => send({ t: 'emote', n });

@@ -18,12 +18,12 @@ await admin.click('.tabs button:nth-child(2)'); await admin.fill('input:not([typ
 await admin.waitForSelector('.roombar'); const code = (await admin.textContent('.rb-code b')).trim();
 for (const [pg, nm] of [[a, 'سعد'], [b, 'ريم']]) { await pg.fill('input:not(.code)', nm); await pg.fill('input.code', code); await pg.click('.go'); await pg.waitForSelector('.roombar'); }
 ok(await until(a, () => window.__store.getState().voice.zones.length === 4), 'الجلسات الأربع تصل للمشارك');
-await tp(a, 9, 17); await tp(b, 9.5, 17.3);
+await tp(a, 22, -2); await tp(b, 22.5, -1.7);
 ok(await until(admin, () => Object.values(window.__store.getState().voice.in).filter((v) => v === 'duo1').length === 2), 'اثنان داخل الجلسة الخاصة (عند الجميع)');
 ok(await until(a, () => !!document.querySelector('.voicechip.in')), 'شريط «أنت في جلسة خاصة» يظهر');
-await tp(admin, 8.6, 16.6);
+await tp(admin, 21.6, -2.4);
 ok((await zoneOf(admin)) === null, 'الثالث لا يدخل جلسة ممتلئة (سعة 2)');
-await admin.evaluate(() => { window.__cam.yaw = 0; window.__cam.pitch = 0.5; window.__cam.dist = 8; }); await tp(admin, 9, 21); await wait(1200);
+await admin.evaluate(() => { window.__cam.yaw = 0; window.__cam.pitch = 0.5; window.__cam.dist = 8; }); await tp(admin, 22, 2); await wait(1200);
 await admin.screenshot({ path: out + 'vz_duo.png' });
 await tp(b, 0, 16);
 ok(await until(a, () => Object.values(window.__store.getState().voice.in).length === 1), 'الخروج من المربع يُخرج من الجلسة');
@@ -36,6 +36,17 @@ await admin.click('.manage .stepper button:last-child'); await admin.click('.man
 ok(await until(a, () => window.__store.getState().voice.zones.find((z) => z.id === 'group').cap === 8), 'المدير يغيّر عدد جلسة القروب (8)');
 await admin.screenshot({ path: out + 'vz_manage.png' });
 await admin.click('.dock .ph button').catch(() => {});
-for (const [n, x, z] of [['group', -14, 3.5], ['table', 13, 15]]) { await tp(admin, x, z); await wait(1200); await admin.screenshot({ path: out + `vz_${n}.png` }); }
-await tp(a, 13, 11); ok(await until(admin, () => Object.values(window.__store.getState().voice.in).includes('table')), 'الجلوس على طاولة الشطرنج يُسجَّل');
+for (const [n, x, z] of [['group', -24, -10.5], ['table', 24, 23]]) { await tp(admin, x, z); await wait(1200); await admin.screenshot({ path: out + `vz_${n}.png` }); }
+await tp(a, 24, 19); ok(await until(admin, () => Object.values(window.__store.getState().voice.in).includes('table')), 'الجلوس على طاولة الشطرنج يُسجَّل');
+// لعبة الرسم داخل جلسة القروب
+await tp(a, -24, -17); await tp(admin, -23, -16); await tp(b, 0, 16);
+ok(await until(a, () => !!document.querySelector('.drawbtn')), 'زر لوحة الرسم يظهر داخل جلسة القروب');
+await a.click('.drawbtn'); await a.click('.draw-b.gold');
+ok(await until(a, () => !!window.__draw.getState().word), 'الراسم يستلم كلمة');
+ok(await until(admin, () => !!window.__draw.getState().by && !window.__draw.getState().word), 'الباقي يعرفون من يرسم بدون الكلمة');
+const bb = await a.locator('.draw-cv').boundingBox();
+await a.mouse.move(bb.x + 80, bb.y + 80); await a.mouse.down(); for (let i = 0; i < 20; i++) await a.mouse.move(bb.x + 80 + i * 12, bb.y + 80 + Math.sin(i / 2) * 60 + i * 6); await a.mouse.up();
+ok(await until(admin, () => window.__draw.getState().strokes.length > 0), 'الرسم يوصل لمن في الجلسة');
+ok((await b.evaluate(() => window.__draw.getState().strokes.length)) === 0, 'من خارج الجلسة لا يستلم الرسم');
+await wait(400); await a.screenshot({ path: out + 'vz_draw.png' });
 await browser.close(); console.log(fails ? `\n${fails} فشل` : '\nكل اختبارات الصوت نجحت'); process.exit(fails ? 1 : 0);

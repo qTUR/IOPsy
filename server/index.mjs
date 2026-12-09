@@ -78,10 +78,10 @@ function newCode() {
 // ===== جلسات الصوت الخاصة: الخادم مرجع العضوية (مربع على الخريطة، سعة محدودة) =====
 // kind=private: لا يسمعهم أحد خارج المربع. kind=near: يسمعهم القريب فقط (طاولة لاعبَين).
 const ZONES = [
-  { id: 'duo1', kind: 'private', x: 9, z: 17, h: 1.5, cap: 2 },
-  { id: 'duo2', kind: 'private', x: -9, z: 18, h: 1.5, cap: 2 },
-  { id: 'group', kind: 'private', x: -14, z: -3, h: 3, cap: 6 },
-  { id: 'table', kind: 'near', x: 13, z: 11, h: 1.5, cap: 2 },
+  { id: 'duo1', kind: 'private', x: 22, z: -2, h: 1.5, cap: 2 },
+  { id: 'duo2', kind: 'private', x: -22, z: 16, h: 1.5, cap: 2 },
+  { id: 'group', kind: 'private', x: -24, z: -17, h: 3, cap: 6 },
+  { id: 'table', kind: 'near', x: 24, z: 19, h: 1.5, cap: 2 },
 ];
 const zoneCap = (room, z) => (z.id === 'group' ? room.groupCap : z.cap);
 function voiceMsg(room) {
@@ -92,7 +92,34 @@ function updateZone(room, p) {
   const z = ZONES.find((z) => Math.abs(p.x - z.x) <= z.h && Math.abs(p.z - z.z) <= z.h);
   let id = z ? z.id : null;
   if (id && p.zone !== id) { let n = 0; for (const q of room.players.values()) if (q.zone === id) n++; if (n >= zoneCap(room, z)) id = null; } // ممتلئة: يبقى خارجها
-  if (id !== (p.zone ?? null)) { p.zone = id; toRoom(room, voiceMsg(room)); }
+  if (id !== (p.zone ?? null)) {
+    p.zone = id; toRoom(room, voiceMsg(room));
+    if (id === 'group') { // أول داخل يبدأ بلوحة نظيفة
+      let n = 0; for (const q of room.players.values()) if (q.zone === 'group') n++;
+      if (n === 1) room.draw = { strokes: [], by: null };
+      send(p.ws, { t: 'draw', a: 'init', strokes: room.draw.strokes, by: room.draw.by });
+    }
+  }
+}
+// ===== لوحة الرسم لجلسة القروب: تُرسل لمن داخل الجلسة فقط، والكلمة للراسم وحده =====
+const DRAW_WORDS = ['جمل', 'نخلة', 'خيمة', 'دلّة', 'صقر', 'سيارة', 'قمر', 'بيت', 'سمكة', 'طيارة', 'شمس', 'ساعة', 'كتاب', 'مفتاح', 'شجرة', 'قطة', 'كرة', 'نظارة', 'جوال', 'باب', 'حصان', 'سفينة', 'وردة', 'كرسي', 'علم', 'فنجال', 'بئر', 'نجمة', 'مظلة', 'دراجة'];
+const DRAW_COLORS = ['#1a1a1a', '#c0392b', '#1f7a4d', '#1f5fa8', '#e3a52a', '#ffffff'];
+function handleDraw(room, p, m) {
+  if (p.zone !== 'group') return;
+  const d = room.draw, toGroup = (msg) => { for (const q of room.players.values()) if (q.zone === 'group' && !q.gone) send(q.ws, msg); };
+  if (m.a === 's') {
+    const pts = m.pts;
+    if (d.strokes.length >= 4000 || !hit('dr:' + p.id, 60, 2000)) return;
+    if (!Array.isArray(pts) || pts.length < 2 || pts.length > 200 || pts.length % 2 || !pts.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) return;
+    const s = { c: DRAW_COLORS.includes(m.c) ? m.c : DRAW_COLORS[0], w: clamp(Number(m.w) || 5, 2, 30), pts };
+    d.strokes.push(s); return toGroup({ t: 'draw', a: 's', s });
+  }
+  if (!hit('drc:' + p.id, 6, 5000)) return;
+  if (m.a === 'clear') { d.strokes = []; return toGroup({ t: 'draw', a: 'clear' }); }
+  if (m.a === 'word') {
+    d.strokes = []; d.by = p.id; toGroup({ t: 'draw', a: 'by', by: p.id });
+    return send(p.ws, { t: 'draw', a: 'word', word: DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)] });
+  }
 }
 const pub = (p) => ({ id: p.id, name: p.name, look: p.look, role: p.role, x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit, on: !p.gone, perm: effPerm(null, p) });
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -239,7 +266,7 @@ server.on('upgrade', (req, socket, head) => {
   else socket.destroy();
 });
 const ipOf = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-const newRoom = (code) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
+const newRoom = (code) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, draw: { strokes: [], by: null }, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
 
 /** هل يحق للمنفّذ تعديل صلاحيات الهدف؟ المشرف: على المشاركين فقط، ولا يتجاوز قيود المدير */
 const canTouch = (actor, target) => actor.role === 'owner' ? target.role !== 'owner' : actor.role === 'mod' && target.role === 'user';
@@ -411,6 +438,7 @@ wss.on('connection', (ws, req) => {
         if (r && r.err) send(ws, { t: 'err', c: r.err });
         return;
       }
+      case 'draw': return handleDraw(room, p, m);
       case 'act': return handleAct(room, p, m);
       case 'proj': return handleProj(room, p, m);
       case 'lk_refresh': return send(ws, { t: 'lk', token: livekitRunning() ? await makeToken(room.code, p, effPerm(room, p)) : null });
