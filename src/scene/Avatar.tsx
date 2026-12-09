@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { avatarStats, buildAvatar, EmoteName, Look } from './avatarBuilder';
+import { avatarStats, EmoteName, Look } from './avatarBuilder';
+import { buildGlbAvatar } from './glbAvatar';
 
 export interface AvatarHandle {
   setMoving: (v: boolean, speed?: number) => void;
@@ -16,7 +17,7 @@ const liveAvatars = new Set<THREE.Object3D>();
 
 /** شخصية كرتونية كاملة الجسم، حركتها بالكود */
 const Avatar = forwardRef<AvatarHandle, { look: Look; spin?: boolean }>(function Avatar({ look, spin }, ref) {
-  const built = useMemo(() => buildAvatar(look), [look]);
+  const built = useMemo(() => buildGlbAvatar(look), [look.g]); // eslint-disable-line react-hooks/exhaustive-deps
   const holder = useRef<THREE.Group>(null);
   const st = useRef({ moving: false, speed: 1 });
   // تحرير الأشكال المدموجة الخاصة بالمظهر عند تغيّره أو إزالة الشخصية (الخامات والأشكال المشتركة تبقى)

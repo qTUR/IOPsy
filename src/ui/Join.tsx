@@ -72,29 +72,6 @@ export default function Join() {
           <button className={!f ? 'sel' : ''} onClick={() => setLook({ g: 'm' })}>{t('man')}</button>
           <button className={f ? 'sel' : ''} onClick={() => setLook({ g: 'f' })}>{t('woman')}</button>
         </div>
-        <details className="custom">
-        <summary>{t('customize')}<Icon n="chev-down" size={18} /></summary>
-        <label>{f ? t('abaya_color') : t('thobe_color')}</label>
-        <Swatches colors={f ? ABAYAS : THOBES} value={look.c} onPick={(c) => setLook({ c })} />
-        <label>{f ? t('hijab') : t('headwear')}</label>
-        <Opts items={f ? HEADS_F : HEADS_M} value={look.h} onPick={(h) => setLook({ h })} />
-        {f && <><label>{t('hijab_color')}</label><Swatches colors={SHAYLAS} value={look.sc} onPick={(sc) => setLook({ sc })} /></>}
-        {!f && <>
-          <label>{t('outer')}</label><Opts items={OUTERS} value={look.o} onPick={(v) => setLook({ o: v })} />
-          <label>{t('beard')}</label><Opts items={BEARDS} value={look.b} onPick={(b) => setLook({ b })} />
-          {look.h === 5 && <><label>{t('hair')}</label><Opts items={HAIRS} value={look.hr} onPick={(hr) => setLook({ hr })} /></>}
-        </>}
-        <label>{t('skin')}</label>
-        <Swatches colors={SKINS} value={look.s} onPick={(s) => setLook({ s })} />
-        <label>{t('glasses')}</label><Opts items={GLASSES} value={look.gl} onPick={(gl) => setLook({ gl })} />
-        <label>{t('shoes')}</label><Opts items={SHOES} value={look.sh} onPick={(sh) => setLook({ sh })} />
-        <label>{t('accessories')}</label>
-        <div className="seg wrap">
-          {BAGS.map((h, i) => <button key={h} className={look.bag === i ? 'sel' : ''} onClick={() => setLook({ bag: i })}>{o(h)}</button>)}
-          <button className={look.w ? 'sel' : ''} onClick={() => setLook({ w: look.w ? 0 : 1 })}>{t('watch')}</button>
-        </div>
-
-        </details>
         </div>
         <div className="card-foot">
           <button className="go" disabled={!canGo} onClick={go}>{busy ? t('entering') : mode === 'admin' ? t('start_session') : t('enter_camp')}</button>
