@@ -1,5 +1,5 @@
 // الصوت والكاميرا ومشاركة الشاشة عبر LiveKit (SFU) — لا يوجد اتصال نظير-لنظير بين المشاركين.
-import type { Room, Track, RemoteTrack, RemoteParticipant, LocalTrackPublication } from 'livekit-client';
+import type { Room, Track, RemoteTrack, RemoteParticipant, LocalTrackPublication, LocalVideoTrack } from 'livekit-client';
 // livekit-client (~0.6 ميغا) تُحمَّل عند دخول الغرفة فقط، لا مع شاشة الدخول
 type LKMod = typeof import('livekit-client');
 let LK: LKMod | null = null;
@@ -98,7 +98,11 @@ async function toggle(what: 'mic' | 'cam' | 'screen', on?: boolean) {
   const want = on ?? !(what === 'mic' ? lp.isMicrophoneEnabled : what === 'cam' ? lp.isCameraEnabled : lp.isScreenShareEnabled);
   try {
     if (what === 'mic') await lp.setMicrophoneEnabled(want);
-    else if (what === 'cam') await lp.setCameraEnabled(want);
+    else if (what === 'cam') {
+      // الإيقاف يلغي نشر المسار كليًا: كل تشغيل يمرّ بنافذة المعاينة ويُنشر بعد تطبيق الخلفية
+      const pub = lp.getTrackPublication(LK!.Track.Source.Camera);
+      if (!want && pub?.track) await lp.unpublishTrack(pub.track as LocalVideoTrack, true); else await lp.setCameraEnabled(want);
+    }
     else await lp.setScreenShareEnabled(want, want ? { audio: true, resolution: { width: 1920, height: 1080, frameRate: 15 }, contentHint: 'detail', selfBrowserSurface: 'exclude' } : undefined);
   } catch (e) {
     const err = e as Error;
@@ -126,3 +130,49 @@ export function setOutputVolume(v: number) { audioEls.forEach((l) => l.forEach((
 export const mediaRoom = () => room;
 
 (window as unknown as { __room: unknown }).__room = () => room;
+
+// ===== معاينة الكاميرا وخلفيتها (تمويه/خلفية افتراضية) قبل النشر =====
+export type CamBg = 'none' | 'blur' | 'blur2' | 'majlis' | 'desert';
+const BG_KEY = 'iopsy.camBg';
+export const savedCamBg = (): CamBg => { try { return (localStorage.getItem(BG_KEY) as CamBg) || 'blur'; } catch { return 'blur'; } };
+/** صورة خلفية مرسومة محليًا (لا ملفات إضافية) */
+function bgImage(kind: 'majlis' | 'desert') {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d')!;
+  if (kind === 'desert') {
+    const g = x.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, '#f3d9b8'); g.addColorStop(0.55, '#f0b98a'); g.addColorStop(1, '#d99a63'); x.fillStyle = g; x.fillRect(0, 0, 1280, 720);
+    const dune = (y: number, a: number, col: string) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, 720); for (let i = 0; i <= 1280; i += 20) x.lineTo(i, y + Math.sin(i / 210 + a) * 46 + Math.sin(i / 90 + a * 2) * 14); x.lineTo(1280, 720); x.fill(); };
+    dune(430, 0.4, '#d9a066'); dune(520, 2.1, '#c98a52'); dune(620, 4.0, '#b87742');
+  } else {
+    x.fillStyle = '#2a1a12'; x.fillRect(0, 0, 1280, 720);
+    for (let i = 0; i < 1280; i += 64) { x.fillStyle = i % 128 ? '#33211a' : '#241610'; x.fillRect(i, 0, 64, 720); }
+    const band = (y: number, h: number, col: string) => { x.fillStyle = col; x.fillRect(0, y, 1280, h); };
+    band(250, 110, '#7a1c1c'); band(250, 8, '#e3b45a'); band(352, 8, '#e3b45a');
+    x.fillStyle = '#f3e7cc'; for (let i = 0; i < 1280; i += 56) { x.beginPath(); x.moveTo(i, 340); x.lineTo(i + 28, 272); x.lineTo(i + 56, 340); x.fill(); }
+    x.fillStyle = '#1c1512'; for (let i = 0; i < 1280; i += 56) { x.beginPath(); x.moveTo(i + 14, 340); x.lineTo(i + 28, 306); x.lineTo(i + 42, 340); x.fill(); }
+    const v = x.createRadialGradient(640, 330, 120, 640, 360, 760); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = v; x.fillRect(0, 0, 1280, 720);
+  }
+  return c.toDataURL('image/jpeg', 0.85);
+}
+/** يفتح الكاميرا محليًا للمعاينة فقط (لا شيء يُنشر) */
+export async function openCamPreview(): Promise<LocalVideoTrack | null> {
+  const S = useGame.getState();
+  if (!room) { S.notify(t('media_unavailable'), 'warn'); return null; }
+  if (!S.perm.cam && S.role !== 'owner') { S.notify(t('perm_denied'), 'warn'); return null; }
+  try { const lk = await loadLK(); return await lk.createLocalVideoTrack({ resolution: quality(lk)[S.settings.videoQuality].res }); }
+  catch (e) { const err = e as Error; S.notify(/denied|NotAllowed|Permission/i.test(err.name + err.message) ? t('device_denied') : /NotFound|Requested device/i.test(err.name + err.message) ? t('device_missing') : err.message, 'warn'); return null; }
+}
+export async function camBgSupported() { try { return (await import('@livekit/track-processors')).supportsBackgroundProcessors(); } catch { return false; } }
+/** يطبّق الخلفية المختارة على مسار المعاينة */
+export async function applyCamBg(track: LocalVideoTrack, bg: CamBg) {
+  if (bg === 'none') { await track.stopProcessor(); return; }
+  const tp = await import('@livekit/track-processors');
+  await track.setProcessor(bg === 'blur' ? tp.BackgroundBlur(8) : bg === 'blur2' ? tp.BackgroundBlur(24) : tp.VirtualBackground(bgImage(bg)));
+}
+/** موافق: ينشر مسار المعاينة كما هو (بخلفيته) للجميع */
+export async function publishCam(track: LocalVideoTrack, bg: CamBg) {
+  const S = useGame.getState();
+  try { localStorage.setItem(BG_KEY, bg); } catch { /* */ }
+  if (!room || (!S.perm.cam && S.role !== 'owner')) { track.stop(); return; }
+  try { await room.localParticipant.publishTrack(track, { source: LK!.Track.Source.Camera }); } catch (e) { track.stop(); S.notify((e as Error).message, 'warn'); }
+  syncLocal();
+}

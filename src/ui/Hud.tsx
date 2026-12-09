@@ -19,6 +19,7 @@ const RaceHud = lazy(() => import('./RaceHud'));
 const ProjectorPanel = lazy(() => import('./ProjectorPanel'));
 const ProjectorOverlay = lazy(() => import('./ProjectorOverlay'));
 const Manage = lazy(() => import('./Manage'));
+const CamPreview = lazy(() => import('./CamPreview'));
 
 function RoomBar() {
   const t = useT();
@@ -81,7 +82,7 @@ function Toolbar() {
       {more && <div className="tb-scrim" onClick={() => setMore(false)} />}
       <div className={'toolbar' + (more ? ' more-open' : '')}>
         <B ic={media.mic ? 'mic' : 'mic-off'} title={t('tb_mic')} label={t('tbs_mic')} live={media.mic} muted={!media.mic} off={!can('mic')} onClick={() => void toggleMic()} />
-        <B ic={media.cam ? 'camera' : 'camera-off'} title={t('tb_cam')} live={media.cam} muted={!media.cam} off={!can('cam')} onClick={() => void toggleCam()} />
+        <B ic={media.cam ? 'camera' : 'camera-off'} title={t('tb_cam')} live={media.cam} muted={!media.cam} off={!can('cam')} onClick={() => (media.cam ? void toggleCam(false) : useUI.getState().setCamPreview(true))} />
         {canShareScreen() && <B ic="screen" title={t('tb_share')} label={t('tbs_share')} live={media.screen} off={!can('screen')} onClick={() => void toggleScreen()} />}
         <i className="sep" />
         <B ic="people" title={t('tb_people')} on={panel === 'people'} onClick={() => open('people')} />
@@ -104,7 +105,7 @@ function Toolbar() {
 export default function Hud() {
   const t = useT();
   const { conn } = useGame();
-  const { panel, projFull } = useUI();
+  const { panel, projFull, camPreview } = useUI();
   return (
     <div className="hud">
       <RoomBar />
@@ -129,6 +130,7 @@ export default function Hud() {
       </div>
       <Toolbar />
       {projFull && <Suspense fallback={null}><ProjectorOverlay /></Suspense>}
+      {camPreview && <Suspense fallback={null}><CamPreview /></Suspense>}
     </div>
   );
 }

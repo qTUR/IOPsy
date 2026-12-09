@@ -23,7 +23,7 @@ export const AR = {
   role_owner: 'المدير', role_mod: 'مشرف', role_user: 'مشارك', you: 'أنت', offline: 'غير متصل',
   // أدوات
   tb_people: 'المشاركون', tb_mic: 'الميكروفون', tb_cam: 'الكاميرا', tb_share: 'مشاركة الشاشة', tb_chat: 'الدردشة', tb_projector: 'العارض',
-  tb_settings: 'الإعدادات', tb_ambient: 'الأجواء', tb_lock: 'قفل الغرفة', tb_unlock: 'فتح الغرفة', tb_end: 'إنهاء الجلسة', tb_leave: 'مغادرة', tb_manage: 'الإدارة',
+  tb_settings: 'الإعدادات', cam_title: 'معاينة الكاميرا', cam_bg: 'الخلفية', cam_none: 'بدون', cam_blur: 'تمويه خفيف', cam_blur2: 'تمويه قوي', cam_majlis: 'مجلس', cam_desert: 'صحراء', cam_ok: 'موافق — شغّل الكاميرا', cam_cancel: 'إلغاء', cam_note: 'هذا ما سيراه الجميع. لا يُرسل شيء قبل أن تضغط موافق.', cam_loading: 'جارٍ تجهيز الخلفية…', cam_unsupported: 'متصفحك لا يدعم تعديل الخلفية.', tb_ambient: 'الأجواء', tb_lock: 'قفل الغرفة', tb_unlock: 'فتح الغرفة', tb_end: 'إنهاء الجلسة', tb_leave: 'مغادرة', tb_manage: 'الإدارة',
   tb_more: 'المزيد', tbs_mic: 'المايك', tbs_share: 'مشاركة', tbs_lock: 'قفل', tbs_unlock: 'فتح', tbs_end: 'إنهاء', tbs_leave: 'خروج',
   customize: 'تخصيص الشخصية', chat_empty: 'لا رسائل بعد — ابدأ بالسلام', people_alone: 'أنت وحدك الآن. انسخ رابط الدعوة وشاركه.', mng_empty: 'لا مشاركين لإدارتهم بعد',
   confirm_end: 'إنهاء الجلسة للجميع؟ سيبطل الكود.', confirm_kick: 'إخراج {n} من الجلسة؟',
@@ -91,7 +91,7 @@ export const EN: Record<Key, string> = {
   code_label: 'Session code', copy_invite: 'Copy invite link', copy_code: 'Copy code', copied: 'Copied', locked_badge: 'Locked',
   role_owner: 'Host', role_mod: 'Moderator', role_user: 'Participant', you: 'you', offline: 'offline',
   tb_people: 'People', tb_mic: 'Mic', tb_cam: 'Camera', tb_share: 'Share screen', tb_chat: 'Chat', tb_projector: 'Projector',
-  tb_settings: 'Settings', tb_ambient: 'Ambience', tb_lock: 'Lock room', tb_unlock: 'Unlock room', tb_end: 'End session', tb_leave: 'Leave', tb_manage: 'Manage',
+  tb_settings: 'Settings', cam_title: 'Camera preview', cam_bg: 'Background', cam_none: 'None', cam_blur: 'Light blur', cam_blur2: 'Strong blur', cam_majlis: 'Majlis', cam_desert: 'Desert', cam_ok: 'OK — turn camera on', cam_cancel: 'Cancel', cam_note: 'This is what everyone will see. Nothing is sent until you press OK.', cam_loading: 'Preparing background…', cam_unsupported: 'Your browser does not support background effects.', tb_ambient: 'Ambience', tb_lock: 'Lock room', tb_unlock: 'Unlock room', tb_end: 'End session', tb_leave: 'Leave', tb_manage: 'Manage',
   tb_more: 'More', tbs_mic: 'Mic', tbs_share: 'Share', tbs_lock: 'Lock', tbs_unlock: 'Unlock', tbs_end: 'End', tbs_leave: 'Leave',
   customize: 'Customize character', chat_empty: 'No messages yet — say salam', people_alone: 'You are alone for now. Copy the invite and share it.', mng_empty: 'No participants to manage yet',
   confirm_end: 'End the session for everyone? The code will expire.', confirm_kick: 'Remove {n} from the session?',

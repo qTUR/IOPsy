@@ -62,6 +62,12 @@ let spk = await until(admin, (id) => window.__store.getState().media.speaking[id
 if (!spk) console.log('DEBUG speakers:', JSON.stringify(await admin.evaluate(() => { const r = window.__room(); return { active: r.activeSpeakers.map((p) => p.identity), remote: [...r.remoteParticipants.values()].map((p) => ({ id: p.identity, level: p.audioLevel, speaking: p.isSpeaking, pubs: [...p.trackPublications.values()].map((t) => t.source + ':' + (t.isMuted ? 'm' : 'u') + ':' + !!t.track) })) }; })));
 ok(spk, 'مؤشر التحدّث يظهر عند المدير (صوت فعلي وصل)');
 await user.click('.toolbar button[title="الكاميرا"]');
+ok(await until(user, () => !!document.querySelector('.cp-f .bigbtn.on:not([disabled])'), null, 40000), 'نافذة معاينة الكاميرا تجهز');
+ok((await S(user, 's.media.cam')) === false, 'لا تُنشر الكاميرا قبل الضغط على موافق');
+ok((await user.locator('.cp-bgs button').count()) === 5, 'خيارات الخلفية ظاهرة (5)');
+await user.screenshot({ path: out + 'cam_preview_blur.png' });
+for (const i of [4, 5, 3]) { await user.click(`.cp-bgs button:nth-child(${i})`); ok(await until(user, (k) => document.querySelector(`.cp-bgs button:nth-child(${k})`)?.classList.contains('on') && !document.querySelector('.cp-f .bigbtn.on[disabled]'), i, 30000), 'تبديل الخلفية ' + i); await wait(1200); await user.screenshot({ path: out + `cam_preview_${i}.png` }); }
+await user.click('.cp-f .bigbtn.on');
 ok(await until(user, () => window.__store.getState().media.cam === true), 'المشارك يفعّل الكاميرا');
 await admin.waitForSelector('.tile video', { timeout: 15000 });
 ok(await until(admin, () => [...document.querySelectorAll('.tile video')].some((v) => v.videoWidth > 0), null, 15000), 'فيديو المشارك يصل ويُعرض عند المدير (videoWidth>0)');

@@ -91,12 +91,12 @@ function Seating() {
     for (let i = 0; i < n; i++) {
       const x = x0 + dx * i, z = z0 + dz * i;
       items.push({ p: [x, 0.12, z], s: [dx ? 1.3 : 1.0, 0.22, dx ? 1.0 : 1.3], c: CUSH[(i + off) % CUSH.length] });
-      const bx = x + (dz ? Math.sign(ry) * -0.62 : 0), bz = z + (dx ? -0.6 : 0);
-      items.push({ p: [dz ? bx : x, 0.5, dx ? bz : z], s: dx ? [1.3, 0.62, 0.2] : [0.2, 0.62, 1.3], r: dx ? [-0.18, 0, 0] : [0, 0, 0.18 * -Math.sign(ry)], c: CUSH[(i + off + 2) % CUSH.length] });
+      const bx = x + (dz ? Math.sign(ry) * 0.58 : 0), bz = z + (dx ? -0.6 : 0);
+      items.push({ p: [dz ? bx : x, 0.5, dx ? bz : z], s: dx ? [1.3, 0.62, 0.2] : [0.2, 0.62, 1.3], r: dx ? [-0.18, 0, 0] : [0, 0, -0.18 * Math.sign(ry)], c: CUSH[(i + off + 2) % CUSH.length] });
     }
   };
   row(-4.6, -3.45, 1.37, 0, 8, 0, 0);          // الجدار الخلفي
-  row(5.55, -2.6, 0, 1.37, 5, 1, 1);           // الجدار الأيمن
+  row(5.85, -2.15, 0, 1.37, 5, 1, 1);           // الجدار الأيمن
   const mats = useMemo(() => CUSH.map((c) => new THREE.MeshStandardMaterial({ color: '#ffffff', map: F.cushion(c), roughness: 0.9 })), []);
   return <>{items.map((it, i) => (
     <RoundedBox key={i} args={it.s} radius={0.07} smoothness={3} position={it.p} rotation={it.r ?? [0, 0, 0]} castShadow receiveShadow material={mats[CUSH.indexOf(it.c)]} />
@@ -119,7 +119,7 @@ export default function BedouinTent({ position = TENT_POS }) {
     box(-HALF_W - 0.3, -HALF_W + 0.1, BACK, FRONT);               // اليسار (الشاشة)
     box(HALF_W - 0.1, HALF_W + 0.3, BACK, FRONT);                 // اليمين
     box(-5.4, 5.6, BACK, -2.85);                                  // مساند الخلف
-    box(4.9, HALF_W, -3.0, 3.6);                                  // مساند اليمين
+    box(5.25, HALF_W, -2.85, 4.0);                                  // مساند اليمين
     circ(0, 1.0, 1.0);                                           // موقد القهوة
     box(-4.4, -2.0, 0.5, 1.6);                                    // سفرة التمر
     for (const [x, z] of TENT_POLES) circ(x, z, 0.12);

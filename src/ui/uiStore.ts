@@ -9,6 +9,8 @@ interface UI {
   bigTile: string | null;        // مشارك معروض بحجم كبير (كاميرا)
   hideTiles: boolean;
   raceCam: boolean;
+  camPreview: boolean;
+  setCamPreview: (v: boolean) => void;
   setRaceCam: (v: boolean) => void;
   setPanel: (p: PanelName) => void;
   togglePanel: (p: Exclude<PanelName, null>) => void;
@@ -18,7 +20,7 @@ interface UI {
   setHideTiles: (v: boolean) => void;
 }
 export const useUI = create<UI>((set) => ({
-  panel: isTouchDevice() ? null : 'chat', projFull: false, dmTo: null, bigTile: null, hideTiles: false, raceCam: false, setRaceCam: (raceCam) => set({ raceCam }),
+  panel: isTouchDevice() ? null : 'chat', projFull: false, dmTo: null, bigTile: null, hideTiles: false, camPreview: false, setCamPreview: (camPreview) => set({ camPreview }), raceCam: false, setRaceCam: (raceCam) => set({ raceCam }),
   setPanel: (panel) => set({ panel }),
   togglePanel: (p) => set((s) => ({ panel: s.panel === p ? null : p })),
   setProjFull: (projFull) => set({ projFull }),
