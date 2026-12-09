@@ -1,0 +1,27 @@
+// اختبار شطرنج الطاولة: المقاعد، الدور، رفض الحركة الخاطئة، كش مات
+import { chromium } from 'playwright-core';
+const out = 'C:/Users/it2rk/IOPsy/work/';
+const URL = process.env.URL || 'http://localhost:5180/', PW = process.env.PW || 'iopsy-test-1234';
+const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (page, fn, arg, ms = 12000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch { return false; } };
+const mk = async () => { const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage(); page.on('pageerror', (e) => console.log('PAGEERROR', e.message)); await page.goto(URL, { waitUntil: 'load' }); await page.waitForFunction(() => document.querySelector('.loader.gone'), null, { timeout: 120000 }); return page; };
+const tp = async (pg, x, z) => { await pg.evaluate(([x, z]) => window.__tp(x, z), [x, z]); await wait(500); };
+const w = await mk(), b = await mk();
+await w.click('.tabs button:nth-child(2)'); await w.fill('input:not([type=password])', 'المدير'); await w.fill('input[type=password]', PW); await w.click('.go');
+await w.waitForSelector('.roombar'); const code = (await w.textContent('.rb-code b')).trim();
+await b.fill('input:not(.code)', 'سعد'); await b.fill('input.code', code); await b.click('.go'); await b.waitForSelector('.roombar');
+await tp(w, 24.9, 19); ok(await until(w, () => { const c = window.__chess.getState(); return c.w === window.__store.getState().myId && !c.b; }), 'أول جالس يأخذ الأبيض');
+await tp(b, 23.1, 19); ok(await until(w, () => !!window.__chess.getState().b), 'الثاني يأخذ الأسود');
+await w.click('.drawbtn'); await b.click('.drawbtn');
+const mv = async (pg, a, z) => { await pg.click(`[data-sq=${a}]`); await pg.click(`[data-sq=${z}]`); await wait(350); };
+await mv(b, 'e7', 'e5'); ok((await w.evaluate(() => window.__chess.getState().fen)).startsWith('rnbqkbnr/pppppppp'), 'الأسود لا يتحرك قبل دوره');
+await mv(w, 'f2', 'f3'); ok(await until(b, () => window.__chess.getState().fen.split(' ')[1] === 'b'), 'حركة الأبيض توصل للخصم');
+await mv(b, 'e7', 'e5'); await mv(w, 'g2', 'g4'); await w.screenshot({ path: out + 'chess_ui.png' }); await mv(b, 'd8', 'h4');
+ok(await until(w, () => window.__chess.getState().over === 'mate'), 'كش مات يُكتشف');
+await b.screenshot({ path: out + 'chess_mate.png' });
+await w.click('.camprev .cp-h button'); await w.evaluate(() => { window.__cam.yaw = 0; window.__cam.pitch = 1.1; window.__cam.dist = 3.6; }); await wait(1200); await w.screenshot({ path: out + 'chess_3d.png' });
+await w.click('.drawbtn'); await w.click('.draw-b'); ok(await until(b, () => window.__chess.getState().fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP') && !window.__chess.getState().over), 'لعبة جديدة ترجع الرقعة');
+await tp(b, 0, 16); ok(await until(w, () => !window.__chess.getState().b), 'القيام من الطاولة يفرّغ المقعد');
+await browser.close(); console.log(fails ? `\n${fails} فشل` : '\nكل اختبارات الشطرنج نجحت'); process.exit(fails ? 1 : 0);

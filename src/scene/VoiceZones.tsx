@@ -7,13 +7,20 @@ import { useT, type Key } from '../i18n';
 import { colliders } from './terrain';
 import { cushion, sadu, wood } from './fabrics';
 import { player } from './Player';
+import { cells, GLYPH, useChess } from '../chess';
 
 const NAME: Record<string, Key> = { duo1: 'vz_duo', duo2: 'vz_duo', group: 'vz_group', table: 'vz_table' };
 
-function chessTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
-  for (let i = 0; i < 64; i++) { x.fillStyle = (i + (i >> 3)) % 2 ? '#3a2416' : '#ecd9b0'; x.fillRect((i & 7) * 16, (i >> 3) * 16, 16, 16); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
+/** رقعة الطاولة تعرض وضع اللعبة الحالي لكل من يمر */
+function chessTex(fen: string) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d')!, b = cells(fen);
+  x.font = '52px "Segoe UI Symbol", "Noto Sans Symbols2", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3;
+  for (let i = 0; i < 64; i++) {
+    const px = (i & 7) * 64, py = (i >> 3) * 64, p = b[i];
+    x.fillStyle = (i + (i >> 3)) % 2 ? '#3a2416' : '#ecd9b0'; x.fillRect(px, py, 64, 64);
+    if (p) { const wh = p === p.toUpperCase(); x.strokeStyle = wh ? '#000' : '#fff'; x.fillStyle = wh ? '#fff' : '#111'; x.strokeText(GLYPH[p.toLowerCase()], px + 32, py + 34); x.fillText(GLYPH[p.toLowerCase()], px + 32, py + 34); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 /** جلسة صوت خاصة: سجادة بأربعة فوانيس، مساند، ولافتة تبيّن العدد. العضوية يحددها الخادم. */
@@ -23,9 +30,10 @@ function ZoneSpot({ z }: { z: Zone }) {
   const mine = useGame((s) => s.voice.in[s.myId] === z.id);
   const [near, setNear] = useState(false);
   useFrame(() => { const d = Math.hypot(player.pos.x - z.x, player.pos.z - z.z) < 22; if (d !== near) setNear(d); });
-  const rug = useMemo(() => sadu([z.h, z.h * 0.75]), [z.h]), wd = useMemo(() => wood(), []), board = useMemo(chessTex, []);
+  const rug = useMemo(() => sadu([z.h, z.h * 0.75]), [z.h]), wd = useMemo(() => wood(), []), fen = useChess((c) => c.fen), board = useMemo(() => chessTex(fen), [fen]);
   const cush = useMemo(() => cushion(z.kind === 'near' ? '#1f4d4a' : '#8f1d1d'), [z.kind]);
   const table = z.id === 'table';
+  useEffect(() => () => board.dispose(), [board]);
   useEffect(() => {
     if (!table) return; const c = { x: z.x, z: z.z, r: 0.55 }; colliders.circles.push(c);
     return () => { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); };

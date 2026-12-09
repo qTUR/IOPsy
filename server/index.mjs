@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { startLiveKit, livekitRunning, makeToken, updatePerms, muteSource, kickFromLK, closeLKRoom, proxyHttp, proxyUpgrade } from './livekit.mjs';
+import { Chess } from 'chess.js';
 import { newGames, snapshot as gamesSnapshot, handleSiga, handleHs, handleRace, playerGone, stopTimers, movementLocked } from './games.mjs';
 import { handleUpload, fetchPdfFromLink, serveFile, dropRoomFiles, fileExists } from './files.mjs';
 
@@ -93,13 +94,35 @@ function updateZone(room, p) {
   let id = z ? z.id : null;
   if (id && p.zone !== id) { let n = 0; for (const q of room.players.values()) if (q.zone === id) n++; if (n >= zoneCap(room, z)) id = null; } // ممتلئة: يبقى خارجها
   if (id !== (p.zone ?? null)) {
-    p.zone = id; toRoom(room, voiceMsg(room));
+    p.zone = id; toRoom(room, voiceMsg(room)); chessSeats(room);
     if (id === 'group') { // أول داخل يبدأ بلوحة نظيفة
       let n = 0; for (const q of room.players.values()) if (q.zone === 'group') n++;
       if (n === 1) room.draw = { strokes: [], by: null };
       send(p.ws, { t: 'draw', a: 'init', strokes: room.draw.strokes, by: room.draw.by });
     }
   }
+}
+// ===== شطرنج الطاولة: المقعدان لمن داخل مربع الطاولة (الأبيض أول جالس)، والقواعد من chess.js =====
+function chessMsg(room) {
+  const c = room.chess, g = c.game, moves = {};
+  if (!g.isGameOver()) for (const m of g.moves({ verbose: true })) (moves[m.from] ??= []).push(m.to);
+  return { t: 'chess', fen: g.fen(), w: c.w, b: c.b, moves, last: c.last, over: g.isCheckmate() ? 'mate' : g.isGameOver() ? 'draw' : '', check: g.isCheck() };
+}
+function chessSeats(room) {
+  const c = room.chess, at = (q) => q && q.zone === 'table' && !q.gone; let ch = false;
+  for (const s of ['w', 'b']) if (c[s] && !at(room.players.get(c[s]))) { c[s] = null; ch = true; }
+  for (const q of room.players.values()) if (at(q) && c.w !== q.id && c.b !== q.id) { const s = !c.w ? 'w' : !c.b ? 'b' : null; if (s) { c[s] = q.id; ch = true; } }
+  if (ch) toRoom(room, chessMsg(room));
+}
+function handleChess(room, p, m) {
+  const c = room.chess, side = c.w === p.id ? 'w' : c.b === p.id ? 'b' : null; if (!side) return;
+  if (m.a === 'reset') { if (!hit('chr:' + p.id, 3, 5000)) return; c.game = new Chess(); c.last = null; }
+  else if (m.a === 'mv') {
+    if (!c.w || !c.b || c.game.turn() !== side) return;
+    // shortcut: الترقية دائمًا وزير، أضف اختيار القطعة إن طُلب
+    try { const mv = c.game.move({ from: String(m.from), to: String(m.to), promotion: 'q' }); c.last = [mv.from, mv.to]; } catch { return; }
+  } else return;
+  toRoom(room, chessMsg(room));
 }
 // ===== لوحة الرسم لجلسة القروب: تُرسل لمن داخل الجلسة فقط، والكلمة للراسم وحده =====
 const DRAW_WORDS = ['جمل', 'نخلة', 'خيمة', 'دلّة', 'صقر', 'سيارة', 'قمر', 'بيت', 'سمكة', 'طيارة', 'شمس', 'ساعة', 'كتاب', 'مفتاح', 'شجرة', 'قطة', 'كرة', 'نظارة', 'جوال', 'باب', 'حصان', 'سفينة', 'وردة', 'كرسي', 'علم', 'فنجال', 'بئر', 'نجمة', 'مظلة', 'دراجة'];
@@ -155,7 +178,7 @@ function addPlayer(room, ws, name, look, role) {
 }
 function projStop(room) { room.proj = { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }; toRoom(room, { t: 'proj', proj: room.proj, now: Date.now() }); }
 function removePlayer(room, p, reason) {
-  room.players.delete(p.id); byToken.delete(p.token);
+  room.players.delete(p.id); byToken.delete(p.token); chessSeats(room);
   playerGone(room, p.id, (m) => toRoom(room, m));
   toRoom(room, { t: 'left', id: p.id, reason });
   if (room.proj.mode === 'screen' && room.proj.screenBy === p.id) projStop(room);
@@ -168,7 +191,7 @@ function endRoom(room, why = 'ended') {
 }
 async function welcome(room, p) {
   const lk = livekitRunning() ? { token: await makeToken(room.code, p, effPerm(room, p)) } : null;
-  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
+  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
 }
 
 // ---------- HTTP ----------
@@ -266,7 +289,7 @@ server.on('upgrade', (req, socket, head) => {
   else socket.destroy();
 });
 const ipOf = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-const newRoom = (code) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, draw: { strokes: [], by: null }, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
+const newRoom = (code) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, draw: { strokes: [], by: null }, chess: { game: new Chess(), w: null, b: null, last: null }, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
 
 /** هل يحق للمنفّذ تعديل صلاحيات الهدف؟ المشرف: على المشاركين فقط، ولا يتجاوز قيود المدير */
 const canTouch = (actor, target) => actor.role === 'owner' ? target.role !== 'owner' : actor.role === 'mod' && target.role === 'user';
@@ -439,6 +462,7 @@ wss.on('connection', (ws, req) => {
         return;
       }
       case 'draw': return handleDraw(room, p, m);
+      case 'chess': return handleChess(room, p, m);
       case 'act': return handleAct(room, p, m);
       case 'proj': return handleProj(room, p, m);
       case 'lk_refresh': return send(ws, { t: 'lk', token: livekitRunning() ? await makeToken(room.code, p, effPerm(room, p)) : null });
