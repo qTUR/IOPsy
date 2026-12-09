@@ -127,7 +127,7 @@ ok(painted > 50, 'صفحة PDF تُرسم فعليًا في العرض الكا�
 await user2.screenshot({ path: out + 'm3_pdf_full.png' });
 ok((await user2.locator('.po-nav').count()) === 0, 'المشارك لا يملك أزرار تقليب الصفحات');
 await user2.keyboard.press('Escape');
-await admin.click('.pj-state button:has-text("عرض كامل")'); await wait(300); await admin.keyboard.press('Escape');
+await admin.click('.pj-state button:has-text("عرض كامل")'); await admin.waitForSelector('.povl'); await wait(300); await admin.keyboard.press('Escape'); await admin.waitForSelector('.povl', { state: 'detached' });
 // رابط مرفوض
 await admin.fill('.projp input[placeholder*="Drive"]', 'https://127.0.0.1/x.pdf'); await admin.click('.projp .row button'); await admin.waitForSelector('.projp .err', { timeout: 8000 });
 ok((await admin.textContent('.projp .err')).includes('غير مدعوم'), 'رابط داخلي يُرفض برسالة مفهومة');

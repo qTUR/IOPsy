@@ -1,10 +1,15 @@
 // الصوت والكاميرا ومشاركة الشاشة عبر LiveKit (SFU) — لا يوجد اتصال نظير-لنظير بين المشاركين.
-import { Room, RoomEvent, Track, VideoPresets, ConnectionState, type RemoteTrack, type RemoteParticipant, type LocalTrackPublication } from 'livekit-client';
+import type { Room, Track, RemoteTrack, RemoteParticipant, LocalTrackPublication } from 'livekit-client';
+// livekit-client (~0.6 ميغا) تُحمَّل عند دخول الغرفة فقط، لا مع شاشة الدخول
+type LKMod = typeof import('livekit-client');
+let LK: LKMod | null = null;
+const loadLK = async () => (LK ??= await import('livekit-client'));
 import { useGame } from './store';
 import { t } from './i18n';
 
 export const trackRefs = new Map<string, { cam?: Track; screen?: Track; screenAudio?: Track }>();
 let room: Room | null = null;
+let connecting = false, gen = 0;
 const audioEls = new Map<string, HTMLMediaElement[]>();
 
 import { LK_URL } from './config';
@@ -12,15 +17,15 @@ const lkUrl = () => LK_URL;
 const bump = () => useGame.setState((s) => ({ media: { ...s.media, v: s.media.v + 1 } }));
 const setMedia = (p: Partial<ReturnType<typeof useGame.getState>['media']>) => useGame.setState((s) => ({ media: { ...s.media, ...p, v: s.media.v + 1 } }));
 
-const QUALITY = {
+const quality = ({ VideoPresets }: LKMod) => ({
   low: { res: VideoPresets.h180.resolution, bitrate: 160_000 },
   med: { res: VideoPresets.h360.resolution, bitrate: 450_000 },
   high: { res: VideoPresets.h720.resolution, bitrate: 1_400_000 },
-} as const;
+});
 
 function refresh(p: { identity: string }, tracks: Iterable<{ source: Track.Source; track?: Track | undefined; isMuted?: boolean }>) {
   const ent: { cam?: Track; screen?: Track; screenAudio?: Track } = {};
-  let micOn = false;
+  let micOn = false; if (!LK) return; const { Track } = LK;
   for (const pub of tracks) {
     if (pub.source === Track.Source.Camera && pub.track && !pub.isMuted) ent.cam = pub.track;
     else if (pub.source === Track.Source.ScreenShare && pub.track) ent.screen = pub.track;
@@ -33,9 +38,15 @@ function refresh(p: { identity: string }, tracks: Iterable<{ source: Track.Sourc
 const refreshRemote = (p: RemoteParticipant) => refresh(p, p.trackPublications.values());
 
 export async function connectMedia(token: string) {
-  if (room) return;
+  if (room || connecting) return;
+  connecting = true; const g = gen;
   setMedia({ state: 'connecting', error: undefined });
-  const q = QUALITY[useGame.getState().settings.videoQuality];
+  let lk: LKMod;
+  try { lk = await loadLK(); } catch (e) { connecting = false; setMedia({ state: 'off', error: (e as Error).message }); return; }
+  connecting = false;
+  if (room || g !== gen) return; // غادر المستخدم أثناء التحميل
+  const { Room, RoomEvent, Track, VideoPresets, ConnectionState } = lk;
+  const q = quality(lk)[useGame.getState().settings.videoQuality];
   const r = new Room({
     adaptiveStream: true, dynacast: true,
     videoCaptureDefaults: { resolution: q.res },
@@ -73,7 +84,7 @@ function syncLocal() {
 }
 
 export function disconnectMedia() {
-  const r = room; room = null; trackRefs.clear();
+  const r = room; room = null; gen++; trackRefs.clear();
   audioEls.forEach((l) => l.forEach((e) => e.remove())); audioEls.clear();
   try { void r?.disconnect(); } catch { /* */ }
   setMedia({ state: 'off', mic: false, cam: false, screen: false, micOn: {}, speaking: {} });
@@ -105,6 +116,7 @@ export async function forceStop(what: 'mic' | 'cam' | 'screen') { if (!room) ret
 export async function listDevices() {
   const out = { mic: [] as MediaDeviceInfo[], cam: [] as MediaDeviceInfo[], spk: [] as MediaDeviceInfo[] };
   try {
+    const { Room } = await loadLK();
     out.mic = await Room.getLocalDevices('audioinput', false); out.cam = await Room.getLocalDevices('videoinput', false); out.spk = await Room.getLocalDevices('audiooutput', false);
   } catch { /* */ }
   return out;

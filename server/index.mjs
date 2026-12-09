@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { startLiveKit, livekitRunning, makeToken, updatePerms, muteSource, kickFromLK, closeLKRoom, proxyHttp, proxyUpgrade } from './livekit.mjs';
@@ -159,9 +160,55 @@ const server = http.createServer(async (req, res) => {
   let u = url === '/' ? '/index.html' : url;
   const file = path.normalize(path.join(DIST, u));
   if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('404'); }
-  res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'public, max-age=3600' });
-  fs.createReadStream(file).pipe(res);
+  return serveStatic(req, res, file, u);
 });
+
+// ---------- ملفات الواجهة: ضغط (brotli/gzip) مخزَّن في الذاكرة + ETag + تخزين دائم للملفات ذات البصمة ----------
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.webmanifest', '.glb']);
+const packed = new Map(); // `${file}|${etag}|${enc}` → Promise<Buffer>
+function pack(file, etag, enc, size) {
+  const k = `${file}|${etag}|${enc}`;
+  if (!packed.has(k)) {
+    for (const old of packed.keys()) if (old.startsWith(file + '|') && !old.startsWith(`${file}|${etag}|`)) packed.delete(old);
+    const p = fs.promises.readFile(file).then((buf) => new Promise((ok, no) => (enc === 'br'
+      ? zlib.brotliCompress(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: size > 3e6 ? 5 : 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: size } }, (e, b) => (e ? no(e) : ok(b)))
+      : zlib.gzip(buf, { level: 6 }, (e, b) => (e ? no(e) : ok(b))))));
+    p.catch(() => packed.delete(k));
+    packed.set(k, p);
+  }
+  return packed.get(k);
+}
+async function serveStatic(req, res, file, u) {
+  const st = fs.statSync(file), ext = path.extname(file);
+  const etag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+  const head = {
+    'content-type': MIME[ext] || 'application/octet-stream', etag, 'last-modified': st.mtime.toUTCString(),
+    // /assets/* تحمل بصمة المحتوى في الاسم؛ الصفحة وعامل الخدمة يُتحقق منهما كل مرة؛ البقية ساعة ثم تحقق بـ ETag
+    'cache-control': u.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : (u === '/index.html' || u === '/sw.js') ? 'no-cache' : 'public, max-age=3600',
+  };
+  const since = req.headers['if-modified-since'];
+  if (req.headers['if-none-match'] === etag || (!req.headers['if-none-match'] && since && Date.parse(since) >= Math.floor(st.mtimeMs / 1000) * 1000)) { res.writeHead(304, head); return res.end(); }
+  if (COMPRESSIBLE.has(ext) && st.size > 1024) {
+    res.setHeader('vary', [res.getHeader('vary'), 'accept-encoding'].filter(Boolean).join(', '));
+    const ae = String(req.headers['accept-encoding'] || ''), enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : '';
+    if (enc) {
+      try { const buf = await pack(file, etag, enc, st.size); res.writeHead(200, { ...head, 'content-encoding': enc, 'content-length': buf.length }); return res.end(req.method === 'HEAD' ? undefined : buf); }
+      catch { /* نرسل الملف كما هو */ }
+    }
+  } else {
+    head['accept-ranges'] = 'bytes'; // الصوت على iOS يحتاج طلبات النطاق
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+    if (m && (m[1] || m[2])) {
+      const start = m[1] ? Number(m[1]) : Math.max(0, st.size - Number(m[2])), end = m[1] && m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
+      if (start > end || start >= st.size) { res.writeHead(416, { 'content-range': `bytes */${st.size}` }); return res.end(); }
+      res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${st.size}`, 'content-length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+  }
+  res.writeHead(200, { ...head, 'content-length': st.size });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).pipe(res);
+}
 
 // ---------- WebSocket ----------
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });

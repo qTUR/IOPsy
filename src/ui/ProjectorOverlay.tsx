@@ -6,6 +6,7 @@ import { drawIdle, drawPdfPage, syncFileVideo } from '../projector';
 import { useT } from '../i18n';
 import { useUI } from './uiStore';
 import { useAttach } from './Tiles';
+import Icon from './Icon';
 
 /** عرض كامل للعارض: PDF أو شاشة مشارك أو فيديو، مع تحكم المدير */
 export default function ProjectorOverlay() {
@@ -37,16 +38,16 @@ export default function ProjectorOverlay() {
   return (
     <div className="povl" onClick={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
       <div className="po-h">
-        <b>{proj.mode === 'pdf' ? `📄 ${proj.pdf?.name}` : proj.mode === 'screen' ? `🖥 ${t('screen_of', { n: players[proj.screenBy ?? '']?.name ?? '' })}` : proj.mode === 'video' ? `🎬 ${proj.video?.name}` : t('proj_idle')}</b>
+        <b><Icon n={proj.mode === 'pdf' ? 'doc' : proj.mode === 'screen' ? 'screen' : proj.mode === 'video' ? 'film' : 'projector'} size={18} />{proj.mode === 'pdf' ? proj.pdf?.name : proj.mode === 'screen' ? t('screen_of', { n: players[proj.screenBy ?? '']?.name ?? '' }) : proj.mode === 'video' ? proj.video?.name : t('proj_idle')}</b>
         {owner && proj.mode === 'pdf' && proj.pdf && (
           <span className="po-nav">
-            <button disabled={proj.page <= 1} onClick={() => projSend('page', { page: proj.page - 1 })}>◀</button>
+            <button disabled={proj.page <= 1} onClick={() => projSend('page', { page: proj.page - 1 })} aria-label={t('prev')}><Icon n="chev-l" size={18} /></button>
             <input type="number" min={1} max={proj.pdf.pages} value={proj.page} onChange={(e) => projSend('page', { page: +e.target.value })} onKeyDown={(e) => e.stopPropagation()} /> / {proj.pdf.pages}
-            <button disabled={proj.page >= proj.pdf.pages} onClick={() => projSend('page', { page: proj.page + 1 })}>▶</button>
+            <button disabled={proj.page >= proj.pdf.pages} onClick={() => projSend('page', { page: proj.page + 1 })} aria-label={t('next')}><Icon n="chev-r" size={18} /></button>
           </span>
         )}
         {!owner && proj.mode === 'pdf' && proj.pdf && <span>{t('page')} {proj.page} {t('of')} {proj.pdf.pages}</span>}
-        <button onClick={() => setFull(false)}>✕ {t('close')}</button>
+        <button onClick={() => setFull(false)}><Icon n="close" size={16} />{t('close')}</button>
       </div>
       <div className="po-b" ref={box}>
         {proj.mode === 'pdf' && <canvas ref={canvas} style={{ width: '100%', height: '100%' }} />}

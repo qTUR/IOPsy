@@ -19,15 +19,34 @@ export interface HsState { phase: 'idle' | 'counting' | 'hunting' | 'over'; join
 export interface RaceState { phase: 'idle' | 'countdown' | 'racing' | 'over'; joined: string[]; progress: Record<string, number>; finished: { id: string; t: number | null }[]; t0: number; countdown: number; goal: number; round: number; now: number }
 export const IDLE_RACE: RaceState = { phase: 'idle', joined: [], progress: {}, finished: [], t0: 0, countdown: 4, goal: 100, round: 0, now: 0 };
 export const IDLE_HS: HsState = { phase: 'idle', joined: [], seeker: null, found: [], t0: 0, counting: 15, hunting: 120, round: 0, now: 0, result: null };
-export interface Settings { lang: Lang; videoQuality: 'low' | 'med' | 'high'; gfx: 'min' | 'low' | 'high'; ambient: boolean; volume: number }
+export type Gfx = 'min' | 'low' | 'high';
+/** gfxUser: المستخدم اختار الجودة بنفسه — عندها لا يغيّرها حارس الأداء ولا الاختيار التلقائي */
+export interface Settings { lang: Lang; videoQuality: 'low' | 'med' | 'high'; gfx: Gfx; gfxUser?: boolean; ambient: boolean; volume: number }
+
+/** شاشة لمس (جوال/لوحي): تحدد سقف الدقة وعدد الأضواء */
+export const COARSE = matchMedia('(pointer:coarse)').matches;
+/** الجودة التلقائية حسب صنف الجهاز */
+function autoGfx(): Gfx {
+  const n = navigator as Navigator & { deviceMemory?: number };
+  if (COARSE) return (n.deviceMemory ?? 8) <= 4 || (n.hardwareConcurrency ?? 8) <= 4 ? 'min' : 'low';
+  try { // حاسوب: كرت مدمج/برمجي → متوسطة
+    const gl = document.createElement('canvas').getContext('webgl');
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!gl || /intel|mali|adreno|powervr|swiftshader|llvmpipe|microsoft basic/i.test(name)) return 'low';
+  } catch { return 'low'; }
+  return 'high';
+}
 
 /** حالة لحظية (حركة الآخرين): خارج React لتجنّب إعادة الرسم كل إطار */
 export const live = new Map<string, { x: number; z: number; ry: number; mv: number; sit: number }>();
 (window as unknown as { __live: unknown }).__live = live;
 
 const loadSettings = (): Settings => {
-  const d: Settings = { lang: 'ar', videoQuality: 'med', gfx: matchMedia('(pointer:coarse)').matches ? 'low' : 'high', ambient: false, volume: 1 };
-  try { return { ...d, ...JSON.parse(localStorage.getItem('iopsy.settings') || '{}') }; } catch { return d; }
+  const d: Settings = { lang: 'ar', videoQuality: 'med', gfx: 'high', ambient: false, volume: 1 };
+  let st = d; try { st = { ...d, ...JSON.parse(localStorage.getItem('iopsy.settings') || '{}') }; } catch { /* */ }
+  return st.gfxUser ? st : { ...st, gfx: autoGfx(), gfxUser: false }; // جودة محفوظة بلا اختيار صريح = تخفيض تلقائي قديم، نتجاهلها
 };
 
 interface State {
@@ -55,6 +74,8 @@ interface State {
   setName: (n: string) => void;
   setLook: (p: Partial<Look>) => void;
   setSettings: (p: Partial<Settings>) => void;
+  /** تخفيض تلقائي لهذه الجلسة فقط: لا يُحفظ ولا يُعدّ اختيارًا للمستخدم */
+  autoGfx: (gfx: Gfx) => void;
   notify: (text: string, kind?: 'info' | 'warn') => void;
 }
 export const useGame = create<State>((set) => ({
@@ -67,7 +88,8 @@ export const useGame = create<State>((set) => ({
   setMode: (mode) => set({ mode, conn: { status: 'idle' } }),
   setName: (name) => set({ name }),
   setLook: (p) => set((s) => ({ look: p.g && p.g !== s.look.g ? { ...(p.g === 'f' ? DEFAULT_LOOK_F : DEFAULT_LOOK), ...p, s: s.look.s } : { ...s.look, ...p } })),
-  setSettings: (p) => set((s) => { const settings = { ...s.settings, ...p }; try { localStorage.setItem('iopsy.settings', JSON.stringify(settings)); } catch { /* */ } return { settings }; }),
+  setSettings: (p) => set((s) => { const settings = { ...s.settings, ...p, ...(p.gfx ? { gfxUser: true } : {}) }; try { localStorage.setItem('iopsy.settings', JSON.stringify(settings)); } catch { /* */ } return { settings }; }),
+  autoGfx: (gfx) => set((s) => ({ settings: { ...s.settings, gfx } })),
   notify: (text, kind = 'info') => set({ toast: { text, until: Date.now() + 4200, kind } }),
 }));
 

@@ -27,7 +27,30 @@ export function surfaceNets(sdf: SDF, min: [number, number, number], max: [numbe
   const sx = (max[0] - min[0]) / (nx - 1), sy = (max[1] - min[1]) / (ny - 1), sz = (max[2] - min[2]) / (nz - 1);
   const val = new Float32Array(nx * ny * nz);
   const at = (x: number, y: number, z: number) => (z * ny + y) * nx + x;
-  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) val[at(x, y, z)] = sdf(min[0] + x * sx, min[1] + y * sy, min[2] + z * sz);
+  // أخذ العينات هو أغلى خطوة (أكثر من مليون نداء للرأس): نقيّم شبكة خشنة كل K نقاط أولًا، وكل مكعّب
+  // زواياه بنفس الإشارة وأبعد عن السطح من قطره (هامش 2× لدالة مسافة تقريبية) نملؤه بالإشارة فقط دون تقييم.
+  // النتيجة مطابقة تمامًا للتقييم الكامل ما دام تدرّج الدالة ≤ 2؛ للتحقق أثناء التطوير افتح الصفحة بـ ?sdfcheck
+  const sample = (x: number, y: number, z: number) => sdf(min[0] + x * sx, min[1] + y * sy, min[2] + z * sz);
+  const K = 2, far = Math.hypot(sx, sy, sz) * K, state = new Uint8Array(val.length); // 0 لم تُحسب، 1 قيمة حقيقية، 2 إشارة فقط
+  const real = (x: number, y: number, z: number) => { const i = at(x, y, z); if (state[i] !== 1) { val[i] = sample(x, y, z); state[i] = 1; } return val[i]; };
+  for (let z0 = 0; z0 < nz - 1; z0 += K) for (let y0 = 0; y0 < ny - 1; y0 += K) for (let x0 = 0; x0 < nx - 1; x0 += K) {
+    const x1 = Math.min(x0 + K, nx - 1), y1 = Math.min(y0 + K, ny - 1), z1 = Math.min(z0 + K, nz - 1);
+    let neg = 0, near = Infinity;
+    for (let i = 0; i < 8; i++) { const v = real(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0); if (v < 0) neg++; near = Math.min(near, Math.abs(v)); }
+    const skip = (neg === 0 || neg === 8) && near > far;
+    for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!skip) real(x, y, z); else { const i = at(x, y, z); if (state[i] === 0) { val[i] = neg ? -near : near; state[i] = 2; } }
+    }
+  }
+  if (import.meta.env.DEV && location.search.includes('sdfcheck')) {
+    let bad = 0; for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = at(x, y, z); if (state[i] !== 2) continue;
+      if ((sample(x, y, z) < 0) !== (val[i] < 0)) bad++; // إشارة خاطئة
+      for (const j of [x > 0 ? at(x - 1, y, z) : i, x < nx - 1 ? at(x + 1, y, z) : i, y > 0 ? at(x, y - 1, z) : i, y < ny - 1 ? at(x, y + 1, z) : i, z > 0 ? at(x, y, z - 1) : i, z < nz - 1 ? at(x, y, z + 1) : i]) if ((val[j] < 0) !== (val[i] < 0)) bad++; // السطح يمرّ بنقطة غير مقيَّمة
+    }
+    let fake = 0; for (let i = 0; i < state.length; i++) if (state[i] === 2) fake++;
+    ((window as unknown as { __sdfcheck?: unknown[] }).__sdfcheck ??= []).push({ dims, skipped: +(fake / state.length).toFixed(3), bad });
+    if (bad) console.error(`[sdf] ${bad} تخطّيات خاطئة — الدالة أشدّ انحدارًا من المتوقع`, dims);
+  }
 
   const cellV = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1);
   const cid = (x: number, y: number, z: number) => (z * (ny - 1) + y) * (nx - 1) + x;

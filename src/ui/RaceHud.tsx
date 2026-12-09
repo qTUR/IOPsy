@@ -5,8 +5,7 @@ import { useT } from '../i18n';
 import { serverNow } from '../projector';
 import { player } from '../scene/Player';
 import { useUI } from './uiStore';
-
-const MEDAL = ['🥇', '🥈', '🥉'];
+import Icon from './Icon';
 
 /** واجهة سباق الهجن: العدّ التنازلي، أزرار الضغط (لمس/لوحة مفاتيح)، شريط التقدّم، والنتيجة */
 export default function RaceHud() {
@@ -48,24 +47,24 @@ export default function RaceHud() {
         <div className="race-pad">
           <div className="race-bar"><i style={{ width: `${me}%` }} /><b>{t('race_rank', { n: String(rank) })}</b></div>
           <div className="race-btns">
-            <button className={flash === 'l' ? 'hit' : ''} onPointerDown={(e) => { e.preventDefault(); tap('l'); }}>◀ {t('race_left')}</button>
-            <button className={flash === 'r' ? 'hit' : ''} onPointerDown={(e) => { e.preventDefault(); tap('r'); }}>{t('race_right')} ▶</button>
+            <button className={flash === 'l' ? 'hit' : ''} onPointerDown={(e) => { e.preventDefault(); tap('l'); }}><Icon n="chev-l" size={26} />{t('race_left')}</button>
+            <button className={flash === 'r' ? 'hit' : ''} onPointerDown={(e) => { e.preventDefault(); tap('r'); }}>{t('race_right')}<Icon n="chev-r" size={26} /></button>
           </div>
           <small>{t('race_tap_hint')}</small>
         </div>
       )}
       {running && !mine && (
         <div className="race-watch">
-          <b>🐪 {t('race_running')}</b>
+          <b><Icon n="flag" size={18} />{t('race_running')}</b>
           <button onClick={() => { player.pos.set(0, 0, 21); }}>{t('race_goto')}</button>
-          <button className={raceCam ? 'on' : ''} onClick={() => setRaceCam(!raceCam)}>🎥 {t('race_cam')}</button>
+          <button className={raceCam ? 'on' : ''} onClick={() => setRaceCam(!raceCam)}><Icon n="camera" size={16} />{t('race_cam')}</button>
         </div>
       )}
       {race.phase === 'over' && (
         <div className="race-results">
-          <h3>🏁 {t('race_results')}</h3>
-          {first && first.id === myId && <div className="win">{t('race_you_won')}</div>}
-          <ol>{race.finished.map((f, i) => <li key={f.id} className={f.id === myId ? 'me' : ''}><span>{MEDAL[i] ?? i + 1}</span><b>{nm(f.id)}</b><em>{f.t != null ? t('race_time', { s: (f.t / 1000).toFixed(1) }) : t('race_dnf')}</em></li>)}</ol>
+          <h3><Icon n="flag" size={22} />{t('race_results')}</h3>
+          {first && first.id === myId && <div className="win"><Icon n="trophy" size={20} />{t('race_you_won')}</div>}
+          <ol>{race.finished.map((f, i) => <li key={f.id} className={f.id === myId ? 'me' : ''}><span className={'medal m' + (i + 1)}>{i + 1}</span><b>{nm(f.id)}</b><em>{f.t != null ? t('race_time', { s: (f.t / 1000).toFixed(1) }) : t('race_dnf')}</em></li>)}</ol>
         </div>
       )}
     </>

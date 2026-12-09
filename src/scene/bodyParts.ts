@@ -55,7 +55,7 @@ export function handGeometry() {
     for (const s of thumb) d = smin(d, capsule(x, y, z, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]), 0.01);
     return d;
   };
-  handG = surfaceNets(sdf, [-0.075, -0.16, -0.045], [0.06, 0.05, 0.065], [46, 72, 38]);
+  handG = surfaceNets(sdf, [-0.075, -0.16, -0.045], [0.06, 0.05, 0.065], [27, 42, 23]);
   return handG;
 }
 /** قبضة مع إبهام لأعلى (👍) */
@@ -68,7 +68,7 @@ export function fistGeometry() {
     d = smin(d, capsule(x, y, z, -0.034, 0.0, 0.016, -0.033, 0.024, 0.016, 0.0102, 0.0092), 0.01);
     return d;
   };
-  fistG = surfaceNets(sdf, [-0.075, -0.13, -0.045], [0.06, 0.05, 0.065], [46, 60, 38]);
+  fistG = surfaceNets(sdf, [-0.075, -0.13, -0.045], [0.06, 0.05, 0.065], [30, 40, 25]);
   return fistG;
 }
 /** قدم عارية بأصابع (للنعال) */
@@ -80,7 +80,7 @@ export function footGeometry() {
     for (let i = 0; i < 5; i++) d = smin(d, ellipsoid(x, y, z, -0.028 + i * 0.014, 0.022, 0.158 - Math.abs(i - 1) * 0.004 - (i === 4 ? 0.012 : 0), 0.0085, 0.0085, 0.013), 0.006);
     return d;
   };
-  footG = surfaceNets(sdf, [-0.07, -0.01, -0.09], [0.07, 0.09, 0.2], [40, 28, 82]);
+  footG = surfaceNets(sdf, [-0.07, -0.01, -0.09], [0.07, 0.09, 0.2], [28, 20, 56]);
   return footG;
 }
 
@@ -112,7 +112,7 @@ export function shemaghGeometry() {
     d = smax(d, -ellipsoid(x, y, z, 0, -0.03, 0.17, 0.142, 0.15, 0.1), 0.012);
     return d + wrinkle(x, y, z, 1.4);
   };
-  shemaghG = boxUV(surfaceNets(sdf, [-0.3, -0.46, -0.28], [0.3, 0.26, 0.24], [78, 100, 70]), 4.2);
+  shemaghG = boxUV(surfaceNets(sdf, [-0.3, -0.46, -0.28], [0.3, 0.26, 0.24], [37, 47, 33]), 4.2);
   return shemaghG;
 }
 /** حجاب ملفوف: يحيط بالوجه ويلتف حول الرقبة ويسقط على الكتفين والصدر والظهر */
@@ -129,7 +129,7 @@ export function hijabGeometry() {
     d = smax(d, -ellipsoid(x, y, z, 0, -0.022, 0.165, 0.14, 0.142, 0.09), 0.012);
     return d + wrinkle(x, y, z, 2.2);
   };
-  hijabG = boxUV(surfaceNets(sdf, [-0.3, -0.56, -0.28], [0.3, 0.26, 0.26], [78, 104, 74]), 4);
+  hijabG = boxUV(surfaceNets(sdf, [-0.3, -0.56, -0.28], [0.3, 0.26, 0.26], [37, 49, 35]), 4);
   return hijabG;
 }
 

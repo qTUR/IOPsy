@@ -4,8 +4,9 @@ import { bus, sendEmote } from '../net';
 import { useGame } from '../store';
 import { useT } from '../i18n';
 import type { EmoteName } from '../scene/avatarBuilder';
+import Icon, { type IconName } from './Icon';
 
-const EMOS: [EmoteName, string][] = [['wave', '👋'], ['chest', '☕'], ['clap', '👏'], ['nose', '🤝'], ['thumb', '👍']];
+const EMOS: [EmoteName, IconName][] = [['wave', 'wave'], ['chest', 'coffee'], ['clap', 'clap'], ['nose', 'handshake'], ['thumb', 'thumb']];
 
 /** عصا حركة + أزرار للجوال: ركض، جلوس، تحيّات */
 export default function TouchControls() {
@@ -36,10 +37,10 @@ export default function TouchControls() {
     <div className="touchctl">
       <div className="joy" ref={pad}><div className="knob" ref={knob} /></div>
       <div className="tc-btns">
-        {emo && <div className="tc-emotes">{EMOS.map(([n, ic]) => <button key={n} onClick={() => { sendEmote(n); setEmo(false); }}>{ic}</button>)}</div>}
-        <button className={run ? 'on' : ''} onClick={() => setRun(!run)} aria-label={t('hint_run')}>🏃</button>
-        <button onClick={() => bus.dispatchEvent(new Event('sit'))} aria-label={t('hint_sit')}>🧎</button>
-        <button className={emo ? 'on' : ''} onClick={() => setEmo(!emo)} aria-label={t('hint_emote')}>👋</button>
+        {emo && <div className="tc-emotes">{EMOS.map(([n, ic]) => <button key={n} onClick={() => { sendEmote(n); setEmo(false); }} aria-label={n}><Icon n={ic} size={24} /></button>)}</div>}
+        <button className={run ? 'on' : ''} onClick={() => setRun(!run)} aria-label={t('hint_run')} aria-pressed={run}><Icon n="run" size={26} /></button>
+        <button onClick={() => bus.dispatchEvent(new Event('sit'))} aria-label={t('hint_sit')}><Icon n="sit" size={26} /></button>
+        <button className={emo ? 'on' : ''} onClick={() => setEmo(!emo)} aria-label={t('hint_emote')} aria-expanded={emo}><Icon n="wave" size={26} /></button>
       </div>
     </div>
   );

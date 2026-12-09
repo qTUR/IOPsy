@@ -78,14 +78,14 @@ export default function RaceTrack() {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(TRACK.x0 + TRACK.x1) / 2, 0.025, zc]} receiveShadow>
-        <planeGeometry args={[L, W]} /><meshStandardMaterial color="#d6b078" roughness={1} />
+        <planeGeometry args={[L, W]} /><meshStandardMaterial color="#c99a5e" roughness={1} />
       </mesh>
       {Array.from({ length: TRACK.lanes + 1 }, (_, i) => (
         <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[(TRACK.x0 + TRACK.x1) / 2, 0.035, TRACK.z0 - TRACK.gap / 2 + i * TRACK.gap]}>
-          <planeGeometry args={[TRACK.x1 - TRACK.x0 + 1, 0.09]} /><meshStandardMaterial color="#f4ead2" roughness={1} />
+          <planeGeometry args={[TRACK.x1 - TRACK.x0 + 1, 0.09]} /><meshStandardMaterial color="#efe2c4" roughness={1} />
         </mesh>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[TRACK.x0 - 0.6, 0.04, zc]}><planeGeometry args={[0.35, W - 1]} /><meshStandardMaterial color="#f4ead2" roughness={1} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[TRACK.x0 - 0.6, 0.04, zc]}><planeGeometry args={[0.35, W - 1]} /><meshStandardMaterial color="#efe2c4" roughness={1} /></mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[TRACK.x1 + 0.9, 0.04, zc]}><planeGeometry args={[1.0, W - 1]} /><meshStandardMaterial map={check} roughness={1} /></mesh>
       {/* بوابات */}
       {[[TRACK.x0 - 0.8, sign1], [TRACK.x1 + 0.9, sign2]].map(([x, tex], k) => (

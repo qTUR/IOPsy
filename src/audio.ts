@@ -35,9 +35,14 @@ export function startAudio() {
     setTimeout(pop, 60 + Math.random() * 520);
   };
   pop();
-  // موسيقى
-  music = new Audio('/audio/Soundtrack.mp3'); music.loop = true; music.volume = 0.05; music.muted = muted;
-  void music.play().catch(() => {});
+  if (!muted) startMusic();
+}
+/** الموسيقى (6 ميغا) تُحمَّل فقط عند تشغيل الأجواء لأول مرة */
+function startMusic() {
+  if (!ctx) return;
+  if (!music) { music = new Audio('/audio/Soundtrack.mp3'); music.loop = true; music.volume = 0.05; }
+  music.muted = muted;
+  if (!muted && music.paused) void music.play().catch(() => {});
 }
 
 /** يُستدعى كل إطار: مستوى صوت النار حسب القرب */
@@ -50,10 +55,10 @@ export function setListener(x: number, z: number) {
 export function toggleMute() {
   muted = !muted;
   if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.1);
-  if (music) music.muted = muted;
+  if (muted) { if (music) music.muted = true; } else startMusic();
   return muted;
 }
 export const isMuted = () => muted;
 
 /** تشغيل/إيقاف أجواء الخيمة (رياح + نار + موسيقى) */
-export function setAmbientEnabled(on: boolean) { muted = !on; if (master && ctx) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.1); if (music) music.muted = !on; }
+export function setAmbientEnabled(on: boolean) { muted = !on; if (master && ctx) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.1); if (on) startMusic(); else if (music) music.muted = true; }

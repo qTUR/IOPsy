@@ -7,10 +7,16 @@ function tex(c: HTMLCanvasElement, repeat?: [number, number]) {
   return t;
 }
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const texCache = new Map<string, THREE.CanvasTexture>();
+/** الأنسجة تُرسم مرة واحدة لكل مفتاح (كانت تُعاد مع كل رسم للمكوّن) */
+const cached = (k: string, make: () => THREE.CanvasTexture) => { let t = texCache.get(k); if (!t) { t = make(); texCache.set(k, t); } return t; };
 function rng(seed: number) { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 
 /** قماش بيت الشعر: أشرطة سوداء وبنية وعاجية مع نسيج */
 export function goatHair(repeat: [number, number] = [6, 2]) {
+  return cached('goat' + repeat, () => goatHairMake(repeat));
+}
+function goatHairMake(repeat: [number, number]) {
   const c = canvas(512, 256), x = c.getContext('2d')!, r = rng(11);
   const bands: [string, number][] = [['#1a130e', 70], ['#3b2a1d', 14], ['#e6d9bd', 12], ['#1a130e', 86], ['#7d3a1f', 12], ['#1a130e', 50], ['#cdbb94', 8], ['#2a1d14', 60], ['#1a130e', 40], ['#e6d9bd', 10], ['#1a130e', 120]];
   let px = 0; const total = bands.reduce((a, b) => a + b[1], 0);
@@ -22,6 +28,9 @@ export function goatHair(repeat: [number, number] = [6, 2]) {
 
 /** سجاد سدو */
 export function sadu(repeat: [number, number] = [4, 3]) {
+  return cached('sadu' + repeat, () => saduMake(repeat));
+}
+function saduMake(repeat: [number, number]) {
   const c = canvas(256, 256), x = c.getContext('2d')!;
   const bands: [string, number][] = [['#8f1d1d', 38], ['#f2e4c4', 9], ['#141010', 22], ['#d98a2b', 14], ['#f2e4c4', 8], ['#8f1d1d', 36], ['#141010', 10], ['#d98a2b', 18], ['#8f1d1d', 36], ['#f2e4c4', 10], ['#141010', 15]];
   let y = 0; for (const [col, h] of bands) { x.fillStyle = col; x.fillRect(0, y, 256, h); y += h; }
@@ -48,6 +57,9 @@ export function cushion(base: string) {
 }
 
 export function wood(base = '#6b4326') {
+  return cached('wood' + base, () => woodMake(base));
+}
+function woodMake(base: string) {
   const c = canvas(256, 256), x = c.getContext('2d')!, r = rng(5);
   x.fillStyle = base; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 8; i++) { x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, i * 32, 256, 2); }

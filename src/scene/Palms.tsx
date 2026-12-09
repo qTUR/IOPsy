@@ -1,9 +1,8 @@
 import { useEffect, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { colliders, duneHeight } from './terrain';
 import { useGame } from '../store';
-import * as F from './fabrics';
 
 /** سعفة نخيل حقيقية: عرق مركزي + وريقات على الجانبين بانحناء وتدلٍّ */
 function frondGeometry(len: number, droop: number) {
@@ -19,7 +18,7 @@ function frondGeometry(len: number, droop: number) {
     idx.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4;
   };
   for (let k = 0; k < SEG; k++) {
-    const t = k / SEG, p0 = P(t), p1 = P(t + 1 / SEG), T = p1.clone().sub(p0).normalize();
+    const t = k / SEG, p0 = P(t), p1 = P(t + 1 / SEG);
     const ll = (0.12 + 0.62 * Math.sin(Math.PI * Math.min(1, Math.pow(t * 1.05 + 0.05, 0.8)))) * len * 0.34;
     for (const s of [-1, 1]) {
       const ang = 0.95 - t * 0.35;
@@ -28,12 +27,11 @@ function frondGeometry(len: number, droop: number) {
       const w = new THREE.Vector3(0, 0, 1).cross(D).normalize().multiplyScalar(0.03 + 0.012 * (1 - t));
       c.copy(dark).lerp(mid, t * 1.3); const ca = c.clone();
       c.copy(mid).lerp(tip, 0.35 + t * 0.4); const cb = c.clone();
-      quad(p0, end, new THREE.Vector3(0, 1, 0).multiplyScalar(0.0).add(w), ca, cb);
+      quad(p0, end, w, ca, cb);
     }
     // العرق المركزي
-    const a = p0.clone(), b = p1.clone(), w = new THREE.Vector3(0.02, 0, 0);
     const rc = new THREE.Color('#7a7a3a');
-    quad(a, b, w, rc, rc); void T;
+    quad(p0.clone(), p1.clone(), new THREE.Vector3(0.02, 0, 0), rc, rc);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -54,81 +52,86 @@ function trunkTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 3); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-let shared: { fronds: THREE.BufferGeometry[]; tex: THREE.CanvasTexture; leaf: THREE.MeshStandardMaterial; wood: THREE.MeshStandardMaterial } | null = null;
+let shared: { fronds: THREE.BufferGeometry[]; date: THREE.BufferGeometry; leaf: THREE.Material; wood: THREE.Material; dateMat: THREE.Material } | null = null;
 function assets() {
   if (!shared) {
     const tex = trunkTexture();
     shared = {
       fronds: [frondGeometry(4.6, 1.6), frondGeometry(4.2, 1.9), frondGeometry(5.0, 1.3)],
-      tex,
+      date: new THREE.SphereGeometry(0.07, 8, 6),
       leaf: new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.62, metalness: 0 }),
       wood: new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 1.2, roughness: 0.95 }),
+      dateMat: new THREE.MeshStandardMaterial({ color: '#8a4a1a', roughness: 0.5 }),
     };
   }
   return shared;
 }
 
-export function Palm({ position, height = 7, seed = 1, lean = 0.1 }: { position: [number, number, number]; height?: number; seed?: number; lean?: number }) {
-  const A = assets();
-  const gfx = useGame((s) => s.settings.gfx), nF = gfx === 'high' ? 30 : gfx === 'low' ? 16 : 10;
-  const { trunk, fronds, dates } = useMemo(() => {
-    let s = seed * 9301 + 49297; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const g = new THREE.CylinderGeometry(0.2, 0.34, height, 18, 28);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i) / height + 0.5;
-      p.setX(i, p.getX(i) + Math.sin(y * 2.4) * lean * height * 0.5);
-      const ring = 1 + Math.sin(y * height * 9) * 0.02;
-      p.setZ(i, p.getZ(i) * ring); p.setX(i, p.getX(i) * ring);
-    }
-    g.computeVertexNormals();
-    const top = new THREE.Vector3(Math.sin(2.4) * lean * height * 0.5, height, 0);
-    const list: { g: number; ry: number; rx: number; sc: number }[] = [];
-    for (let i = 0; i < nF; i++) {
-      const layer = i / nF, ring = i % 3;
-      list.push({ g: Math.floor(r() * 3), ry: i * 2.399 + r() * 0.3, rx: -(0.75 - layer * 1.9) + r() * 0.2, sc: 0.9 + r() * 0.35 + (ring === 0 ? 0.1 : 0) });
-    }
-    const dateList = Array.from({ length: 16 }, () => new THREE.Vector3((r() - 0.5) * 0.7, -0.15 - r() * 0.5, (r() - 0.5) * 0.7));
-    return { trunk: { g, top }, fronds: list, dates: dateList };
-  }, [height, seed, lean, nF]);
-  useEffect(() => { colliders.circles.push({ x: position[0], z: position[2], r: 0.5 }); }, [position]);
-  return (
-    <group position={position}>
-      <mesh geometry={trunk.g} material={A.wood} position={[0, height / 2, 0]} castShadow receiveShadow />
-      <group position={trunk.top}>
-        {fronds.map((f, i) => (
-          <mesh key={i} geometry={A.fronds[f.g]} material={A.leaf} rotation={[f.rx, f.ry, 0, 'YXZ']} scale={f.sc} castShadow />
-        ))}
-        {(gfx === 'high' ? dates : []).map((d, i) => <mesh key={i} position={d}><sphereGeometry args={[0.07, 8, 6]} /><meshStandardMaterial color="#8a4a1a" roughness={0.5} /></mesh>)}
-      </group>
-    </group>
-  );
-}
+const SPOTS: [number, number][] = [[26, -6], [30, 2], [24, 10], [34, -12], [29, 14], [37, 6], [22, -14], [33, 22], [40, -2], [-30, 12], [-34, 4], [-27, 20], [-38, 16], [-22, -26], [-30, -20]];
+const FRONDS = { high: 30, low: 16, min: 10 };
 
-/** واحة نخيل */
+/** واحة نخيل: كل النخيل في 5 رسمات (جذوع مدموجة + 3 أشكال سعف + تمر) بدل ~700 */
 export function PalmGrove() {
-  const spots = useMemo(() => {
-    const list: [number, number, number, number][] = [];
-    const base: [number, number][] = [[26, -6], [30, 2], [24, 10], [34, -12], [29, 14], [37, 6], [22, -14], [33, 22], [40, -2], [-30, 12], [-34, 4], [-27, 20], [-38, 16], [-22, -26], [-30, -20]];
-    base.forEach(([x, z], i) => list.push([x, z, 6 + (i % 4) * 1.1, i + 3]));
-    return list;
+  const gfx = useGame((s) => s.settings.gfx);
+  const group = useMemo(() => {
+    const A = assets(), nF = FRONDS[gfx], root = new THREE.Group();
+    const trunks: THREE.BufferGeometry[] = [], frondM: THREE.Matrix4[][] = [[], [], []], dateM: THREE.Matrix4[] = [];
+    const o = new THREE.Object3D(), base = new THREE.Matrix4();
+    SPOTS.forEach(([x, z], i) => {
+      const height = 6 + (i % 4) * 1.1, seed = i + 3, lean = 0.05 + (seed % 3) * 0.04, y = duneHeight(x, z);
+      let s = seed * 9301 + 49297; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const g = new THREE.CylinderGeometry(0.2, 0.34, height, 18, 28);
+      const p = g.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        const t = p.getY(k) / height + 0.5;
+        p.setX(k, p.getX(k) + Math.sin(t * 2.4) * lean * height * 0.5);
+        const ring = 1 + Math.sin(t * height * 9) * 0.02;
+        p.setZ(k, p.getZ(k) * ring); p.setX(k, p.getX(k) * ring);
+      }
+      g.computeVertexNormals(); g.translate(x, y + height / 2, z); trunks.push(g);
+      base.makeTranslation(x + Math.sin(2.4) * lean * height * 0.5, y + height, z);
+      for (let k = 0; k < nF; k++) {
+        const layer = k / nF, ring = k % 3;
+        const gi = Math.floor(r() * 3), ry = k * 2.399 + r() * 0.3, rx = -(0.75 - layer * 1.9) + r() * 0.2, sc = 0.9 + r() * 0.35 + (ring === 0 ? 0.1 : 0);
+        o.position.set(0, 0, 0); o.rotation.set(rx, ry, 0, 'YXZ'); o.scale.setScalar(sc); o.updateMatrix();
+        frondM[gi].push(base.clone().multiply(o.matrix));
+      }
+      if (gfx === 'high') for (let k = 0; k < 16; k++) { o.position.set((r() - 0.5) * 0.7, -0.15 - r() * 0.5, (r() - 0.5) * 0.7); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); dateM.push(base.clone().multiply(o.matrix)); }
+    });
+    const trunk = new THREE.Mesh(mergeGeometries(trunks), A.wood); trunk.castShadow = trunk.receiveShadow = true; root.add(trunk);
+    trunks.forEach((g) => g.dispose());
+    const inst = (g: THREE.BufferGeometry, m: THREE.Material, list: THREE.Matrix4[], shadow: boolean) => {
+      if (!list.length) return;
+      const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mx, k) => im.setMatrixAt(k, mx));
+      im.castShadow = shadow; im.computeBoundingSphere(); root.add(im);
+    };
+    A.fronds.forEach((g, k) => inst(g, A.leaf, frondM[k], true));
+    inst(A.date, A.dateMat, dateM, false);
+    root.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); });
+    return root;
+  }, [gfx]);
+  useEffect(() => () => { (group.children[0] as THREE.Mesh).geometry.dispose(); group.children.forEach((c) => (c as THREE.InstancedMesh).isInstancedMesh && (c as THREE.InstancedMesh).dispose()); }, [group]);
+  useEffect(() => {
+    const list = SPOTS.map(([x, z]) => ({ x, z, r: 0.5 })); colliders.circles.push(...list);
+    return () => { for (const c of list) { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); } };
   }, []);
-  return <>{spots.map(([x, z, h, s]) => <Palm key={`${x}${z}`} position={[x, duneHeight(x, z), z]} height={h} seed={s} lean={0.05 + (s % 3) * 0.04} />)}</>;
+  return <primitive object={group} />;
 }
 
 /** سدر وسمر (شجر صحراوي بمظلة مسطحة) */
 export function AcaciaTrees() {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5d7a35', roughness: 0.9 }), []);
-  const bark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4a3524', roughness: 1 }), []);
+  const A = useMemo(() => ({
+    mat: new THREE.MeshStandardMaterial({ color: '#5d7a35', roughness: 0.9 }), bark: new THREE.MeshStandardMaterial({ color: '#4a3524', roughness: 1 }),
+    trunk: new THREE.CylinderGeometry(0.12, 0.22, 2.8, 8), crown: new THREE.IcosahedronGeometry(1, 2),
+  }), []);
+  useEffect(() => () => { A.mat.dispose(); A.bark.dispose(); A.trunk.dispose(); A.crown.dispose(); }, [A]);
   const spots: [number, number, number][] = [[-32, 34, 1], [16, -26, 1.2], [-36, -8, 0.9], [42, 18, 1.1], [-20, -34, 1]];
-  useFrame(() => {});
   return (
     <>{spots.map(([x, z, s], i) => (
       <group key={i} position={[x, duneHeight(x, z), z]} scale={s}>
-        <mesh castShadow position={[0, 1.4, 0]} rotation={[0, 0, 0.1]}><cylinderGeometry args={[0.12, 0.22, 2.8, 8]} /><primitive object={bark} attach="material" /></mesh>
-        {[0, 1, 2, 3, 4].map((k) => <mesh key={k} castShadow position={[Math.cos(k * 1.9) * 1.1, 3.0 + (k % 2) * 0.3, Math.sin(k * 1.9) * 1.1]} scale={[1.5, 0.55, 1.5]}><icosahedronGeometry args={[1, 2]} /><primitive object={mat} attach="material" /></mesh>)}
+        <mesh castShadow position={[0, 1.4, 0]} rotation={[0, 0, 0.1]} geometry={A.trunk} material={A.bark} />
+        {[0, 1, 2, 3, 4].map((k) => <mesh key={k} castShadow position={[Math.cos(k * 1.9) * 1.1, 3.0 + (k % 2) * 0.3, Math.sin(k * 1.9) * 1.1]} scale={[1.5, 0.55, 1.5]} geometry={A.crown} material={A.mat} />)}
       </group>
     ))}</>
   );
 }
-void F;

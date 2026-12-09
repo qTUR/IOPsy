@@ -31,9 +31,9 @@ export default function FirePit({ position = [0, 0, 3] as [number, number, numbe
   const glow = useRef<THREE.Mesh>(null);
   const woodMap = useMemo(() => F.wood('#4a3322'), []);
   const [px, , pz] = position;
-  useEffect(() => { colliders.circles.push({ x: px, z: pz, r: 1.7 }); }, [px, pz]);
+  useEffect(() => { const c = { x: px, z: pz, r: 1.7 }; colliders.circles.push(c); return () => { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); }; }, [px, pz]);
 
-  const stoneG = useMemo(() => organicGeo(5, 0.18, 4), []);
+  const stoneG = useMemo(() => organicGeo(5, 0.18, 2), []);
   const stones = useMemo(() => Array.from({ length: 15 }, (_, i) => {
     const a = (i / 15) * Math.PI * 2, r = 1.15 + Math.sin(i * 7) * 0.06;
     return { p: [Math.cos(a) * r, 0.2, Math.sin(a) * r] as [number, number, number], s: [0.36 + (i % 3) * 0.05, 0.26 + (i % 2) * 0.06, 0.34] as [number, number, number], ry: i * 1.3 };
@@ -87,9 +87,10 @@ export default function FirePit({ position = [0, 0, 3] as [number, number, numbe
       {/* جلسات: جذوع ومساند */}
       {stools.map((s, i) => (
         <group key={i} position={s.p} rotation={[0, s.ry, 0]}>
-          {i % 2 === 0 ? (
+          {i % 2 === 0 ? (<>
             <mesh position={[0, 0.22, 0]} castShadow receiveShadow><cylinderGeometry args={[0.36, 0.4, 0.44, 14]} /><meshStandardMaterial map={woodMap} roughness={0.95} /></mesh>
-          ) : (
+            <mesh position={[0, 0.475, 0]} scale={[1, 0.24, 1]} castShadow><sphereGeometry args={[0.39, 16, 8]} /><meshStandardMaterial map={F.cushion(['#8f1d1d', '#1f6f6b', '#c88a2b', '#5a2433'][i % 4])} roughness={0.92} /></mesh>
+          </>) : (
             <RoundedBox args={[1.1, 0.26, 1.1]} radius={0.1} smoothness={4} position={[0, 0.14, 0]} castShadow receiveShadow><meshStandardMaterial map={F.cushion(['#8f1d1d', '#1f6f6b', '#c88a2b', '#5a2433'][i % 4])} roughness={0.92} /></RoundedBox>
           )}
         </group>

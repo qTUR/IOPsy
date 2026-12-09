@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import { useGame } from '../store';
 import { t } from '../i18n';
 
-/** حارس الأداء: يخفّض الجودة تلقائيًا إذا كان الجهاز بطيئًا (high → low → min) */
+/** حارس الأداء: يخفّض الجودة تلقائيًا إذا كان الجهاز بطيئًا (high → low → min).
+ * يبدأ العدّ بعد أول إطار فعلي (حلقة الرسم متوقفة أثناء تجهيز الشيدرات). */
 export default function Perf() {
   const acc = useRef({ t: 0, n: 0, slow: 0, wait: 4 });
   useFrame((_, dt) => {
@@ -14,8 +15,9 @@ export default function Perf() {
     const fps = a.n / a.t; a.t = 0; a.n = 0;
     const S = useGame.getState(); const g = S.settings.gfx;
     if (fps < 24) a.slow++; else a.slow = 0;
-    if (a.slow >= 2 && g !== 'min') { // دقيقتان بطيئتان متتاليتان (6 ثوانٍ)
-      const next = g === 'high' ? 'low' : 'min'; S.setSettings({ gfx: next }); a.slow = 0; a.wait = 4;
+    const busy = S.games.race.phase !== 'idle' || S.games.hs.phase !== 'idle'; // التبديل يعيد تحميل المشهد، فلا نفعله وسط لعبة
+    if (a.slow >= 2 && g !== 'min' && !S.settings.gfxUser && !busy) { // نافذتان بطيئتان متتاليتان (6 ثوانٍ)، ولا نتجاوز اختيار المستخدم
+      const next = g === 'high' ? 'low' : 'min'; S.autoGfx(next); a.slow = 0; a.wait = 4;
       S.notify(t('perf_down'), 'warn');
     }
   });

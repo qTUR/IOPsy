@@ -3,10 +3,11 @@ import { useGame } from '../store';
 import { joinRoom, startAsAdmin } from '../net';
 import { startAudio, setAmbientEnabled } from '../audio';
 import { applyLang, useOpt, useT } from '../i18n';
+import Icon from './Icon';
 import { ABAYAS, BAGS, BEARDS, GLASSES, HAIRS, HEADS_F, HEADS_M, OUTERS, SHAYLAS, SHOES, SKINS, THOBES } from '../scene/avatarBuilder';
 
 function Swatches({ colors, value, onPick }: { colors: string[]; value: number; onPick: (i: number) => void }) {
-  return <div className="sws">{colors.map((c, i) => <button key={i} className={'sw' + (value === i ? ' sel' : '')} style={{ background: c }} onClick={() => onPick(i)} />)}</div>;
+  return <div className="sws">{colors.map((c, i) => <button key={i} className={'sw' + (value === i ? ' sel' : '')} style={{ background: c }} aria-label={c} aria-pressed={value === i} onClick={() => onPick(i)} />)}</div>;
 }
 function Opts({ items, value, onPick }: { items: string[]; value: number; onPick: (i: number) => void }) {
   const o = useOpt();
@@ -41,13 +42,14 @@ export default function Join() {
     <div className="join">
       <div className="card" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') go(); }}>
         <div className="frieze" />
+        <div className="card-body">
         <button className="langbtn" onClick={() => { setSettings({ lang: other }); applyLang(other); }}>{t('language')}</button>
         <h1>IOPsy</h1>
         <p className="sub">{t('app_tagline')}</p>
 
         <div className="seg tabs">
           <button className={mode === 'user' ? 'sel' : ''} onClick={() => setMode('user')}>{t('tab_join')}</button>
-          <button className={mode === 'admin' ? 'sel' : ''} onClick={() => setMode('admin')}>{t('tab_admin')}</button>
+          <button className={mode === 'admin' ? 'sel' : ''} onClick={() => setMode('admin')}><Icon n="key" size={17} />{t('tab_admin')}</button>
         </div>
 
         <label>{t('your_name')}</label>
@@ -70,6 +72,8 @@ export default function Join() {
           <button className={!f ? 'sel' : ''} onClick={() => setLook({ g: 'm' })}>{t('man')}</button>
           <button className={f ? 'sel' : ''} onClick={() => setLook({ g: 'f' })}>{t('woman')}</button>
         </div>
+        <details className="custom">
+        <summary>{t('customize')}<Icon n="chev-down" size={18} /></summary>
         <label>{f ? t('abaya_color') : t('thobe_color')}</label>
         <Swatches colors={f ? ABAYAS : THOBES} value={look.c} onPick={(c) => setLook({ c })} />
         <label>{f ? t('hijab') : t('headwear')}</label>
@@ -90,9 +94,12 @@ export default function Join() {
           <button className={look.w ? 'sel' : ''} onClick={() => setLook({ w: look.w ? 0 : 1 })}>{t('watch')}</button>
         </div>
 
-        <button className="go" disabled={!canGo} onClick={go}>{busy ? t('entering') : mode === 'admin' ? t('start_session') : t('enter_camp')}</button>
-        <p className="note">{mode === 'admin' ? t('note_admin') : t('note_user')}</p>
-        <div className="frieze bottom" />
+        </details>
+        </div>
+        <div className="card-foot">
+          <button className="go" disabled={!canGo} onClick={go}>{busy ? t('entering') : mode === 'admin' ? t('start_session') : t('enter_camp')}</button>
+          <p className="note">{mode === 'admin' ? t('note_admin') : t('note_user')}</p>
+        </div>
       </div>
     </div>
   );

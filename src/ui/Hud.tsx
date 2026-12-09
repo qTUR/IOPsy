@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGame } from '../store';
 import { adminAct, leave } from '../net';
 import { toggleCam, toggleMic, toggleScreen } from '../media';
@@ -6,31 +6,41 @@ import { useT } from '../i18n';
 import { useUI } from './uiStore';
 import People from './People';
 import Chat from './Chat';
-import Manage from './Manage';
 import Settings from './Settings';
 import { setAmbientEnabled } from '../audio';
-import ProjectorPanel from './ProjectorPanel';
-import ProjectorOverlay from './ProjectorOverlay';
 import Tiles from './Tiles';
-import Games, { GameHud } from './Games';
-import RaceHud from './RaceHud';
+import GameHud from './GameHud';
 import { canShareScreen } from '../input';
+import Icon, { type IconName } from './Icon';
+
+// اللوحات الثقيلة تُحمَّل عند الحاجة
+const Games = lazy(() => import('./Games'));
+const RaceHud = lazy(() => import('./RaceHud'));
+const ProjectorPanel = lazy(() => import('./ProjectorPanel'));
+const ProjectorOverlay = lazy(() => import('./ProjectorOverlay'));
+const Manage = lazy(() => import('./Manage'));
 
 function RoomBar() {
   const t = useT();
   const { roomCode, role, locked, players } = useGame();
   const [copied, setCopied] = useState(false);
   const count = Object.keys(players).length;
+  const owner = role === 'owner';
   const copy = async () => {
     const link = `${location.origin}/?code=${roomCode}`;
-    try { await navigator.clipboard.writeText(role === 'owner' ? link : roomCode); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* */ }
+    try { await navigator.clipboard.writeText(owner ? link : roomCode); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* */ }
   };
+  const copyLabel = copied ? t('copied') : owner ? t('copy_invite') : t('copy_code');
+  const endLabel = owner ? t('tb_end') : t('tb_leave');
   return (
     <div className="roombar">
       <div className="rb-code"><small>{t('code_label')}</small><b dir="ltr">{roomCode}</b></div>
-      <button className="rb-btn" onClick={copy}>{copied ? t('copied') : role === 'owner' ? t('copy_invite') : t('copy_code')}</button>
-      <div className="rb-count">👥 {count}<small>/20</small></div>
-      {locked && <div className="rb-lock">{t('locked_badge')}</div>}
+      <button className={'rb-btn' + (copied ? ' ok' : '')} onClick={copy} title={copyLabel} aria-label={copyLabel}><Icon n={copied ? 'check' : 'link'} size={18} /><span>{copyLabel}</span></button>
+      <div className="rb-count"><Icon n="people" size={18} /><span>{count}<small>/20</small></span></div>
+      {locked && <div className="rb-lock" title={t('locked_badge')}><Icon n="lock" size={15} /><span>{t('locked_badge')}</span></div>}
+      <button className="rb-end" title={endLabel} aria-label={endLabel} onClick={() => { if (!owner) leave(); else if (confirm(t('confirm_end'))) adminAct('end'); }}>
+        <Icon n={owner ? 'end' : 'leave'} size={18} flip={!owner} /><span>{owner ? t('tbs_end') : t('tbs_leave')}</span>
+      </button>
     </div>
   );
 }
@@ -39,7 +49,16 @@ function Toast() {
   const toast = useGame((s) => s.toast); const [, tick] = useState(0);
   useEffect(() => { if (!toast) return; const i = setTimeout(() => tick((n) => n + 1), Math.max(30, toast.until - Date.now())); return () => clearTimeout(i); }, [toast]);
   if (!toast || toast.until < Date.now()) return null;
-  return <div className={'toast ' + toast.kind}>{toast.text}</div>;
+  return <div className={'toast ' + toast.kind} role="status">{toast.text}</div>;
+}
+
+/** زر شريط الأدوات: title = الاسم الكامل (تعتمد عليه الاختبارات)، label = الاسم القصير الظاهر */
+function B({ on, live, off, muted, ic, title, label, onClick, badge }: { on?: boolean; live?: boolean; off?: boolean; muted?: boolean; ic: IconName; title: string; label?: string; onClick: () => void; badge?: number }) {
+  return (
+    <button className={(on ? 'on ' : '') + (live ? 'live ' : '') + (muted ? 'muted ' : '') + (off ? 'off' : '')} onClick={onClick} title={title} aria-label={title} aria-pressed={!!(on || live)}>
+      <Icon n={ic} /><span>{label ?? title}</span>{badge ? <i>{badge > 99 ? '99+' : badge}</i> : null}
+    </button>
+  );
 }
 
 function Toolbar() {
@@ -53,30 +72,32 @@ function Toolbar() {
   const blockedAll = role !== 'owner' && !gperm.mic;
   const unread = useGame((s) => s.chat.length);
   const [seen, setSeen] = useState(0);
+  const [more, setMore] = useState(false); // ورقة «المزيد» على الجوال
   useEffect(() => { if (panel === 'chat') setSeen(unread); }, [panel, unread]);
-  const B = ({ on, off, ic, label, onClick, cls = '', badge }: { on?: boolean; off?: boolean; ic: string; label: string; onClick: () => void; cls?: string; badge?: number }) => (
-    <button className={cls + (on ? ' on' : '') + (off ? ' off' : '')} onClick={onClick} title={label}>{ic}<span>{label}</span>{badge ? <i>{badge}</i> : null}</button>
-  );
+  const open = (p: 'people' | 'chat' | 'proj' | 'games' | 'manage' | 'settings') => { setMore(false); togglePanel(p); };
+  const inMore = panel === 'proj' || panel === 'games' || panel === 'manage' || panel === 'settings';
   return (
-    <div className="toolbar">
-      <B ic={media.mic ? '🎤' : '🔇'} label={t('tb_mic')} on={media.mic} off={!can('mic')} onClick={() => void toggleMic()} cls={!media.mic ? 'muted' : ''} />
-      <B ic={media.cam ? '📷' : '🚫'} label={t('tb_cam')} on={media.cam} off={!can('cam')} onClick={() => void toggleCam()} cls={!media.cam ? 'muted' : ''} />
-      {canShareScreen() && <B ic="🖥" label={t('tb_share')} on={media.screen} off={!can('screen')} onClick={() => void toggleScreen()} />}
-      <i className="sep" />
-      <B ic="👥" label={t('tb_people')} on={panel === 'people'} onClick={() => togglePanel('people')} />
-      <B ic="💬" label={t('tb_chat')} on={panel === 'chat'} onClick={() => togglePanel('chat')} badge={panel === 'chat' ? 0 : Math.max(0, unread - seen)} />
-      <B ic="🎞" label={t('tb_projector')} on={panel === 'proj' || proj.mode !== 'idle'} onClick={() => (proj.mode !== 'idle' && panel === 'proj' ? setProjFull(true) : togglePanel('proj'))} />
-      <B ic="🎲" label={t('tb_games')} on={panel === 'games'} onClick={() => togglePanel('games')} />
-      {staff && <B ic="🛡" label={t('tb_manage')} on={panel === 'manage'} onClick={() => togglePanel('manage')} />}
-      <B ic={settings.ambient ? '🔊' : '🔈'} label={t('tb_ambient')} on={settings.ambient} onClick={() => { const v = !settings.ambient; setSettings({ ambient: v }); setAmbientEnabled(v); }} />
-      <B ic="⚙" label={t('tb_settings')} on={panel === 'settings'} onClick={() => togglePanel('settings')} />
-      <i className="sep" />
-      {role === 'owner' && <B ic={locked ? '🔒' : '🔓'} label={locked ? t('tb_unlock') : t('tb_lock')} on={locked} onClick={() => adminAct(locked ? 'unlock' : 'lock')} />}
-      {role === 'owner'
-        ? <B ic="⏹" label={t('tb_end')} cls="danger" onClick={() => { if (confirm(t('confirm_end'))) adminAct('end'); }} />
-        : <B ic="🚪" label={t('tb_leave')} cls="danger" onClick={() => leave()} />}
-      {blockedAll && <small className="tb-note">{t('mic_off_all')}</small>}
-    </div>
+    <>
+      {more && <div className="tb-scrim" onClick={() => setMore(false)} />}
+      <div className={'toolbar' + (more ? ' more-open' : '')}>
+        <B ic={media.mic ? 'mic' : 'mic-off'} title={t('tb_mic')} label={t('tbs_mic')} live={media.mic} muted={!media.mic} off={!can('mic')} onClick={() => void toggleMic()} />
+        <B ic={media.cam ? 'camera' : 'camera-off'} title={t('tb_cam')} live={media.cam} muted={!media.cam} off={!can('cam')} onClick={() => void toggleCam()} />
+        {canShareScreen() && <B ic="screen" title={t('tb_share')} label={t('tbs_share')} live={media.screen} off={!can('screen')} onClick={() => void toggleScreen()} />}
+        <i className="sep" />
+        <B ic="people" title={t('tb_people')} on={panel === 'people'} onClick={() => open('people')} />
+        <B ic="chat" title={t('tb_chat')} on={panel === 'chat'} onClick={() => open('chat')} badge={panel === 'chat' ? 0 : Math.max(0, unread - seen)} />
+        <button className={'tb-more' + (more || inMore ? ' on' : '')} onClick={() => setMore(!more)} title={t('tb_more')} aria-label={t('tb_more')} aria-expanded={more}><Icon n="more" /><span>{t('tb_more')}</span></button>
+        <div className="tb-sheet">
+          <B ic="projector" title={t('tb_projector')} on={panel === 'proj' || proj.mode !== 'idle'} onClick={() => { setMore(false); if (proj.mode !== 'idle' && panel === 'proj') setProjFull(true); else togglePanel('proj'); }} />
+          <B ic="games" title={t('tb_games')} on={panel === 'games'} onClick={() => open('games')} />
+          {staff && <B ic="shield" title={t('tb_manage')} on={panel === 'manage'} onClick={() => open('manage')} />}
+          <B ic={settings.ambient ? 'sound-on' : 'sound-off'} title={t('tb_ambient')} on={settings.ambient} onClick={() => { const v = !settings.ambient; setSettings({ ambient: v }); setAmbientEnabled(v); }} />
+          <B ic="settings" title={t('tb_settings')} on={panel === 'settings'} onClick={() => open('settings')} />
+          {role === 'owner' && <B ic={locked ? 'lock' : 'unlock'} title={locked ? t('tb_unlock') : t('tb_lock')} label={locked ? t('tbs_unlock') : t('tbs_lock')} on={locked} onClick={() => adminAct(locked ? 'unlock' : 'lock')} />}
+        </div>
+        {blockedAll && <small className="tb-note">{t('mic_off_all')}</small>}
+      </div>
+    </>
   );
 }
 
@@ -88,21 +109,26 @@ export default function Hud() {
     <div className="hud">
       <RoomBar />
       <div className="hint"><span><kbd>W A S D</kbd> {t('hint_move')}</span><span><kbd>Shift</kbd> {t('hint_run')}</span><span>{t('hint_drag')}</span><span><kbd>1</kbd>–<kbd>5</kbd> {t('hint_emote')}</span><span><kbd>C</kbd> {t('hint_sit')}</span></div>
-      <Tiles />
+      {/* كل ما يظهر أعلى الشاشة يُرصّ في عمود واحد فلا يتراكب: تنبيه الاتصال، الإشعار، لافتات الألعاب، بلاطات الكاميرا */}
+      <div className="topstack">
+        {conn.status === 'reconnecting' && <div className="reconnect">{t('reconnecting')}</div>}
+        <Toast />
+        <GameHud />
+        <Suspense fallback={null}><RaceHud /></Suspense>
+        <Tiles />
+      </div>
       <div className="dock">
-        {panel === 'people' && <People />}
-        {panel === 'chat' && <Chat />}
-        {panel === 'proj' && <ProjectorPanel />}
-        {panel === 'manage' && <Manage />}
-        {panel === 'settings' && <Settings />}
-        {panel === 'games' && <Games />}
+        <Suspense fallback={null}>
+          {panel === 'people' && <People />}
+          {panel === 'chat' && <Chat />}
+          {panel === 'proj' && <ProjectorPanel />}
+          {panel === 'manage' && <Manage />}
+          {panel === 'settings' && <Settings />}
+          {panel === 'games' && <Games />}
+        </Suspense>
       </div>
       <Toolbar />
-      <GameHud />
-      <RaceHud />
-      <Toast />
-      {projFull && <ProjectorOverlay />}
-      {conn.status === 'reconnecting' && <div className="reconnect">{t('reconnecting')}</div>}
+      {projFull && <Suspense fallback={null}><ProjectorOverlay /></Suspense>}
     </div>
   );
 }

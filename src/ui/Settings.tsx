@@ -3,19 +3,18 @@ import { useGame } from '../store';
 import { listDevices, setOutputVolume, useDevice } from '../media';
 import { setAmbientEnabled } from '../audio';
 import { applyLang, useT } from '../i18n';
-import { useUI } from './uiStore';
+import { PanelHead } from './Icon';
 
 export default function Settings() {
   const t = useT();
   const { settings, setSettings } = useGame();
-  const setPanel = useUI((s) => s.setPanel);
   const [dev, setDev] = useState<{ mic: MediaDeviceInfo[]; cam: MediaDeviceInfo[]; spk: MediaDeviceInfo[] }>({ mic: [], cam: [], spk: [] });
   useEffect(() => { void listDevices().then(setDev); }, []);
   const lang = (l: 'ar' | 'en') => { setSettings({ lang: l }); applyLang(l); };
   const opt = (list: MediaDeviceInfo[]) => list.map((d, i) => <option key={d.deviceId + i} value={d.deviceId}>{d.label || `${d.kind} ${i + 1}`}</option>);
   return (
     <div className="panel settings">
-      <div className="ph"><b>⚙ {t('set_title')}</b><button onClick={() => setPanel(null)}>✕</button></div>
+      <PanelHead icon="settings" title={t('set_title')} />
       <div className="st-body">
         <label>{t('set_lang')}</label>
         <div className="seg"><button className={settings.lang === 'ar' ? 'sel' : ''} onClick={() => lang('ar')}>العربية</button><button className={settings.lang === 'en' ? 'sel' : ''} onClick={() => lang('en')}>English</button></div>

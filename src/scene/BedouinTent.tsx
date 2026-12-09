@@ -4,17 +4,18 @@ import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import * as F from './fabrics';
 import { colliders, zones } from './terrain';
-import { player } from './Player';
 import ProjectorScreen from './ProjectorScreen';
 
-const HALF_W = 6.8, BACK = -4.4, FRONT = 4.8, RIDGE_Z = -0.5;
-const roofY = (x: number, z: number) => {
+export const HALF_W = 6.8, BACK = -4.4, FRONT = 4.8, RIDGE_Z = -0.5;
+export const TENT_POS: [number, number, number] = [0, 0, -14];
+export const TENT_POLES: [number, number][] = [[-5, 4.4], [0, 4.4], [5, 4.4], [-5, RIDGE_Z], [0, RIDGE_Z], [5, RIDGE_Z]];
+export const roofY = (x: number, z: number) => {
   const base = z < RIDGE_Z ? 3.5 - (RIDGE_Z - z) * 0.38 : 3.5 - (z - RIDGE_Z) * 0.26;
   return base + 0.16 * Math.cos((x * Math.PI * 2) / 5) * (1 - Math.min(1, Math.abs(z - RIDGE_Z) / 5));
 };
 const CUSH = ['#8f1d1d', '#c88a2b', '#1f6f6b', '#5a2433', '#b8862f'];
 
-function Roof({ fade }: { fade: React.MutableRefObject<THREE.MeshStandardMaterial | null> }) {
+function Roof() {
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(HALF_W * 2, FRONT - BACK, 52, 26); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
@@ -27,7 +28,7 @@ function Roof({ fade }: { fade: React.MutableRefObject<THREE.MeshStandardMateria
   const map = useMemo(() => F.goatHair([7, 3]), []);
   return (
     <mesh geometry={geo} castShadow receiveShadow>
-      <meshStandardMaterial ref={fade} map={map} side={THREE.DoubleSide} roughness={0.95} transparent />
+      <meshStandardMaterial map={map} side={THREE.DoubleSide} roughness={0.95} />
     </mesh>
   );
 }
@@ -48,13 +49,20 @@ function GableWall({ side }: { side: -1 | 1 }) {
 }
 
 function Lantern({ position, light = true }: { position: [number, number, number]; light?: boolean }) {
+  const hang = roofY(position[0], position[2]) - position[1];
   return (
     <group position={position}>
-      <mesh position={[0, 0.5, 0]}><cylinderGeometry args={[0.01, 0.01, 1, 5]} /><meshStandardMaterial color="#2a1d12" /></mesh>
-      <mesh><cylinderGeometry args={[0.16, 0.22, 0.46, 8]} /><meshStandardMaterial color="#1a1008" emissive="#ffb35a" emissiveIntensity={2.6} /></mesh>
-      <mesh position={[0, 0.3, 0]}><coneGeometry args={[0.26, 0.22, 8]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>
-      <mesh position={[0, -0.28, 0]}><coneGeometry args={[0.1, 0.14, 8]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>
-      {light && <pointLight color="#ffb468" intensity={30} distance={13} decay={2} />}
+      {/* السلسلة تصل إلى السقف بالضبط (كانت بطول ثابت فتخترقه) */}
+      <mesh position={[0, hang / 2, 0]}><cylinderGeometry args={[0.008, 0.008, hang, 5]} /><meshStandardMaterial color="#2a1d12" /></mesh>
+      <group scale={0.62}>
+        <mesh><cylinderGeometry args={[0.15, 0.2, 0.46, 16]} /><meshStandardMaterial color="#1a1008" emissive="#ffb35a" emissiveIntensity={2.6} /></mesh>
+        {[0, 1, 2, 3, 4, 5].map((i) => <mesh key={i} position={[Math.cos(i * 1.047) * 0.178, 0, Math.sin(i * 1.047) * 0.178]} rotation={[Math.sin(i * 1.047) * -0.108, 0, Math.cos(i * 1.047) * 0.108]}><boxGeometry args={[0.018, 0.47, 0.018]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>)}
+        <mesh position={[0, 0.24, 0]}><cylinderGeometry args={[0.17, 0.17, 0.03, 16]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>
+        <mesh position={[0, -0.235, 0]}><cylinderGeometry args={[0.215, 0.215, 0.03, 16]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>
+        <mesh position={[0, 0.34, 0]}><coneGeometry args={[0.24, 0.2, 16]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>
+        <mesh position={[0, -0.3, 0]} rotation={[Math.PI, 0, 0]}><coneGeometry args={[0.1, 0.12, 12]} /><meshStandardMaterial color="#b88a3a" metalness={0.8} roughness={0.35} /></mesh>
+      </group>
+      {light && <pointLight color="#ffb468" intensity={18} distance={13} decay={2} />}
     </group>
   );
 }
@@ -95,8 +103,7 @@ function Seating() {
   ))}</>;
 }
 
-export default function BedouinTent({ position = [0, 0, -14] as [number, number, number] }) {
-  const fade = useRef<THREE.MeshStandardMaterial | null>(null);
+export default function BedouinTent({ position = TENT_POS }) {
   const coals = useRef<THREE.PointLight>(null);
   const wallMap = useMemo(() => F.goatHair([4, 1]), []);
   const sadu = useMemo(() => F.sadu([4, 3]), []);
@@ -105,8 +112,9 @@ export default function BedouinTent({ position = [0, 0, -14] as [number, number,
   const [px, , pz] = position;
 
   useEffect(() => {
-    const circ = (x: number, z: number, r: number) => colliders.circles.push({ x: px + x, z: pz + z, r });
-    const box = (x0: number, x1: number, z0: number, z1: number) => colliders.boxes.push({ x0: px + x0, x1: px + x1, z0: pz + z0, z1: pz + z1 });
+    const cs: typeof colliders.circles = [], bs: typeof colliders.boxes = [];
+    const circ = (x: number, z: number, r: number) => { const c = { x: px + x, z: pz + z, r }; cs.push(c); colliders.circles.push(c); };
+    const box = (x0: number, x1: number, z0: number, z1: number) => { const b = { x0: px + x0, x1: px + x1, z0: pz + z0, z1: pz + z1 }; bs.push(b); colliders.boxes.push(b); };
     box(-HALF_W - 0.2, HALF_W + 0.2, BACK - 0.3, BACK + 0.05);    // الخلف
     box(-HALF_W - 0.3, -HALF_W + 0.1, BACK, FRONT);               // اليسار (الشاشة)
     box(HALF_W - 0.1, HALF_W + 0.3, BACK, FRONT);                 // اليمين
@@ -114,27 +122,22 @@ export default function BedouinTent({ position = [0, 0, -14] as [number, number,
     box(4.9, HALF_W, -3.0, 3.6);                                  // مساند اليمين
     circ(0, 1.0, 1.0);                                           // موقد القهوة
     box(-4.4, -2.0, 0.5, 1.6);                                    // سفرة التمر
-    for (const [x, z] of [[-5, 4.4], [0, 4.4], [5, 4.4], [-5, -0.5], [0, -0.5], [5, -0.5]]) circ(x, z, 0.12);
+    for (const [x, z] of TENT_POLES) circ(x, z, 0.12);
     zones.tent = { x0: px - HALF_W, x1: px + HALF_W, z0: pz + BACK, z1: pz + FRONT };
+    return () => { for (const c of cs) { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); } for (const b of bs) { const i = colliders.boxes.indexOf(b); if (i >= 0) colliders.boxes.splice(i, 1); } };
   }, [px, pz]);
 
-  useFrame((_, dt) => {
-    const t = zones.tent; const inside = !!t && player.pos.x > t.x0 && player.pos.x < t.x1 && player.pos.z > t.z0 && player.pos.z < t.z1;
-    if (fade.current) {
-      const target = inside ? 0 : 1; const m = fade.current;
-      m.opacity += (target - m.opacity) * Math.min(1, dt * 6); m.depthWrite = m.opacity > 0.95; m.visible = m.opacity > 0.03;
-    }
-    if (coals.current) coals.current.intensity = 14 + Math.sin(performance.now() / 120) * 3;
-  });
+  // السقف يبقى فوق رأسك داخل الخيمة (الكاميرا هي التي تنزل تحته — انظر Player)
+  useFrame(() => { if (coals.current) coals.current.intensity = 8 + Math.sin(performance.now() / 120) * 2; });
 
   return (
     <group position={position}>
-      <Roof fade={fade} />
+      <Roof />
       <GableWall side={-1} /><GableWall side={1} />
       {/* الجدار الخلفي */}
       <mesh position={[0, 1.0, BACK]} receiveShadow castShadow><planeGeometry args={[HALF_W * 2, 2.1]} /><meshStandardMaterial map={wallMap} side={THREE.DoubleSide} roughness={0.95} /></mesh>
       {/* ستارة حافة السقف الأمامية */}
-      <mesh position={[0, roofY(0, FRONT) - 0.28, FRONT]} castShadow><planeGeometry args={[HALF_W * 2 + 0.1, 0.56]} /><meshStandardMaterial map={wallMap} side={THREE.DoubleSide} roughness={0.95} /></mesh>
+      <mesh position={[0, roofY(0, FRONT) - 0.15, FRONT]} castShadow><planeGeometry args={[HALF_W * 2 + 0.1, 0.3]} /><meshStandardMaterial map={wallMap} side={THREE.DoubleSide} roughness={0.95} /></mesh>
       {/* أعمدة */}
       {[-5, 0, 5].flatMap((x) => [[x, 4.4, 1.9], [x, RIDGE_Z, 3.4]].map(([px2, z, h]) => (
         <mesh key={`${x}-${z}`} position={[px2, h / 2, z]} castShadow><cylinderGeometry args={[0.07, 0.09, h, 10]} /><meshStandardMaterial color="#4a2d1a" map={woodMap} roughness={0.8} /></mesh>

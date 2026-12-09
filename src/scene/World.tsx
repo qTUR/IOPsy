@@ -1,7 +1,7 @@
-import { useFrame } from '@react-three/fiber';
-import { Sky, Stars, Environment, Lightformer } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette, N8AO, ToneMapping, HueSaturation, BrightnessContrast, SMAA } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
+import { lazy, useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Sky, Environment, Lightformer } from '@react-three/drei';
+import * as THREE from 'three';
 import Ground from './Ground';
 import Mountains from './Mountains';
 import Avatar from './Avatar';
@@ -14,10 +14,14 @@ import BedouinTent from './BedouinTent';
 import FirePit from './FirePit';
 import { PalmGrove, AcaciaTrees } from './Palms';
 import { Village, Well, Scatter, LightPosts } from './Najdi';
-import { useGame } from '../store';
+import { colliders } from './terrain';
+import { useGame, type Gfx } from '../store';
 
-const SUN: [number, number, number] = [-80, 12, -42];
+const PostFx = lazy(() => import('./PostFx'));
+const SUN: [number, number, number] = [-80, 30, -42];
 const Q = new URLSearchParams(location.search);
+/** عدد الأضواء النقطية المسموح لكل جودة (الأقوى أولًا: النار ثم فانوس الخيمة) */
+const POINT_LIGHTS: Record<Gfx, number> = { high: 99, low: 2, min: 1 };
 
 /** كاميرا سينمائية أثناء شاشة الدخول */
 function JoinCamera() {
@@ -32,27 +36,78 @@ function JoinCamera() {
   return null;
 }
 
-export default function World() {
-  const phase = useGame((s) => s.phase);
+/** شخصية شاشة الدخول: تشترك وحدها في المظهر حتى لا يُعاد رسم العالم كله مع كل تعديل */
+function JoinStage() {
   const look = useGame((s) => s.look);
-  const gfx = useGame((s) => s.settings.gfx), low = gfx !== 'high', min = gfx === 'min';
+  return (
+    <>
+      <JoinCamera />
+      <group position={[0, 0, 14.5]}><Avatar look={look} spin={!Q.has('face') && !Q.has('body') && !Q.has('mid')} /></group>
+    </>
+  );
+}
+
+/**
+ * تجهيز المشهد قبل أول إطار (حلقة الرسم متوقفة حتى onReady):
+ * ميزانية الأضواء، خريطة ظل ثابتة في الجودة المتوسطة، وتجميع الشيدرات بلا تجميد للصفحة.
+ */
+function Boot({ gfx, sun, dyn, onReady }: { gfx: Gfx; sun: React.RefObject<THREE.DirectionalLight | null>; dyn: React.RefObject<THREE.Group | null>; onReady?: () => void }) {
+  const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera), advance = useThree((s) => s.advance);
+  const phase = useGame((s) => s.phase);
+  const done = useRef(false);
+  const prep = () => {
+    const pts: THREE.PointLight[] = [];
+    scene.traverse((o) => { if ((o as THREE.PointLight).isPointLight) pts.push(o as THREE.PointLight); });
+    pts.sort((a, b) => b.intensity * b.distance - a.intensity * a.distance).forEach((l, i) => { l.visible = i < POINT_LIGHTS[gfx]; });
+    const s = sun.current;
+    if (gfx === 'low' && s) { // الشمس ثابتة: نرسم خريطة الظل مرة واحدة بدون الشخصيات (لها ظل دائري تحتها)
+      dyn.current?.traverse((o) => { o.castShadow = false; });
+      s.shadow.autoUpdate = false; s.shadow.needsUpdate = true;
+    }
+  };
+  useEffect(() => {
+    let dead = false;
+    prep();
+    // مع المؤثرات يُرسم المشهد إلى هدف وسيط (ألوان خطية بلا tone mapping): نجمّع الشيدرات بنفس الإعداد
+    const rt = gfx === 'high' ? new THREE.WebGLRenderTarget(1, 1) : null;
+    if (rt) gl.setRenderTarget(rt);
+    const compiled = gl.compileAsync(scene, camera).catch(() => {});
+    if (rt) gl.setRenderTarget(null);
+    void compiled.then(() => {
+      rt?.dispose(); if (dead) return;
+      advance(performance.now()); // أول إطار فعلي والشاشة ما زالت مغطاة
+      done.current = true; onReady?.();
+    });
+    return () => { dead = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // عناصر تظهر بعد الدخول (لوحة السيجة…): نعيد ضبط الأضواء وخريطة الظل
+    if (!done.current) return;
+    prep(); const t = setTimeout(prep, 1500); return () => clearTimeout(t);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+export default function World({ onReady }: { onReady?: () => void }) {
+  const phase = useGame((s) => s.phase);
+  const gfx = useGame((s) => s.settings.gfx), min = gfx === 'min';
+  const sun = useRef<THREE.DirectionalLight>(null), dyn = useRef<THREE.Group>(null);
+  useMemo(() => { colliders.circles.length = 0; colliders.boxes.length = 0; }, []); // مشهد جديد (تغيير الجودة يعيد إنشاءه): نبدأ بحواجز نظيفة
   return (
     <>
       <color attach="background" args={['#f0a878']} />
-      <fog attach="fog" args={['#e3a070', 60, 420]} />
+      <fog attach="fog" args={['#e8b088', 60, 420]} />
       <Sky distance={450000} sunPosition={SUN} turbidity={8} rayleigh={2.4} mieCoefficient={0.005} mieDirectionalG={0.96} />
-      <Stars radius={300} depth={40} count={2200} factor={5} fade />
       {/* إضاءة بيئية دافئة للانعكاسات */}
-      <Environment resolution={256}>
+      <Environment resolution={min ? 64 : 256}>
         <Lightformer form="rect" intensity={7} color="#ffb070" scale={[40, 14, 1]} position={[-40, 8, -22]} rotation-y={Math.PI / 2.4} />
-        <Lightformer form="rect" intensity={1.6} color="#7e78c9" scale={[80, 80, 1]} position={[0, 40, 0]} rotation-x={Math.PI / 2} />
+        <Lightformer form="rect" intensity={1.2} color="#9fb0e0" scale={[80, 80, 1]} position={[0, 40, 0]} rotation-x={Math.PI / 2} />
         <Lightformer form="rect" intensity={1.1} color="#d9965a" scale={[80, 80, 1]} position={[0, -10, 0]} rotation-x={-Math.PI / 2} />
         <Lightformer form="rect" intensity={1.8} color="#e8885a" scale={[60, 10, 1]} position={[40, 6, 30]} rotation-y={-Math.PI / 2.4} />
       </Environment>
-      <hemisphereLight args={['#9a90d0', '#d9a46a', 0.7]} />
+      <hemisphereLight args={['#b7c4e8', '#e0a878', 0.85]} />
       <directionalLight
-        position={SUN} intensity={4.2} color="#ffb877" castShadow
-        shadow-mapSize={min ? [512, 512] : low ? [1024, 1024] : [4096, 4096]} shadow-bias={-0.0002} shadow-normalBias={0.035} shadow-radius={3}
+        ref={sun} position={SUN} intensity={3.4} color="#ffcf9a" castShadow={!min}
+        shadow-mapSize={gfx === 'high' ? [2048, 2048] : [1024, 1024]} shadow-bias={-0.0002} shadow-normalBias={0.035} shadow-radius={3}
         shadow-camera-left={-42} shadow-camera-right={42} shadow-camera-top={42} shadow-camera-bottom={-42} shadow-camera-near={10} shadow-camera-far={230}
       />
       <Ground />
@@ -70,23 +125,10 @@ export default function World() {
       <Camel position={[16, 0, 2]} rotation={-1.2} />
       <Camel position={[-17, 0, 7]} rotation={1.9} anim="Idle_02" />
       <Camel position={[-24, 0, -8]} rotation={0.6} />
-      {phase === 'join' ? (
-        <>
-          <JoinCamera />
-          <group position={[0, 0, 14.5]}><Avatar look={look} spin={!Q.has('face') && !Q.has('body') && !Q.has('mid')} /></group>
-        </>
-      ) : <><Player /><RemotePlayers /></>}
-      {!min && (
-        <EffectComposer multisampling={0} enableNormalPass={false}>
-          <N8AO aoRadius={1.6} distanceFalloff={1.2} intensity={low ? 0 : 2.6} quality="performance" halfRes />
-          <Bloom intensity={low ? 0.5 : 0.7} luminanceThreshold={0.9} luminanceSmoothing={0.25} mipmapBlur={!low} radius={0.7} />
-          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-          <HueSaturation saturation={0.04} />
-          <BrightnessContrast contrast={0.08} />
-          <Vignette eskil={false} offset={0.22} darkness={0.5} />
-          {low ? <></> : <SMAA />}
-        </EffectComposer>
-      )}
+      {/* كل الشخصيات في مجموعة واحدة: تُستثنى من خريطة الظل الثابتة */}
+      <group ref={dyn}>{phase === 'join' ? <JoinStage /> : <><Player /><RemotePlayers /></>}</group>
+      {gfx === 'high' && <PostFx />}
+      <Boot gfx={gfx} sun={sun} dyn={dyn} onReady={onReady} />
     </>
   );
 }

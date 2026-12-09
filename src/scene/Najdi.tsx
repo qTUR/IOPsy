@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { duneHeight, colliders } from './terrain';
 import * as F from './fabrics';
-import { organicGeo } from './rockGeo';
+import { facetRock, tuftGeo } from './rockGeo';
+import { useGame } from '../store';
 
 function usePBR(name: 'stucco' | 'brick', repeat: [number, number], tint: string) {
   const [map, normalMap, roughnessMap] = useTexture([`/textures/${name}_albedo.jpg`, `/textures/${name}_normal.jpg`, `/textures/${name}_rough.jpg`]);
@@ -13,47 +14,77 @@ function usePBR(name: 'stucco' | 'brick', repeat: [number, number], tint: string
     return new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap, color: tint, roughness: 1, normalScale: new THREE.Vector2(1.2, 1.2) });
   }, [map, normalMap, roughnessMap, repeat, tint]);
 }
+type BoxC = (typeof colliders.boxes)[number];
+type CircleC = (typeof colliders.circles)[number];
+/** يسجّل مصدّات الحركة ويزيلها عند إزالة العنصر (لا تتراكم مع إعادة التحميل الساخن) */
+function useColliders(make: () => { boxes?: BoxC[]; circles?: CircleC[] }, deps: unknown[]) {
+  useEffect(() => {
+    const c = make(); colliders.boxes.push(...(c.boxes ?? [])); colliders.circles.push(...(c.circles ?? []));
+    return () => { for (const b of c.boxes ?? []) { const i = colliders.boxes.indexOf(b); if (i >= 0) colliders.boxes.splice(i, 1); } for (const b of c.circles ?? []) { const i = colliders.circles.indexOf(b); if (i >= 0) colliders.circles.splice(i, 1); } };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 const merlon = (() => { const g = new THREE.ConeGeometry(0.42, 0.8, 4); g.rotateY(Math.PI / 4); g.translate(0, 0.4, 0); return g; })();
+const BATTER = 0.95; // الجدار الطيني يميل للداخل كلما ارتفع
+const GYPSUM = new THREE.MeshStandardMaterial({ color: '#f1e6d0', roughness: 1 });
+const BAR = new THREE.MeshStandardMaterial({ color: '#3a2414', roughness: 0.9 });
+const GLOW = new THREE.MeshStandardMaterial({ color: '#1a0f08', emissive: '#ffb25a', emissiveIntensity: 0.5 });
+const DARK = new THREE.MeshStandardMaterial({ color: '#2a1b12', roughness: 1 });
+const TRI = (() => { const s = new THREE.Shape(); s.moveTo(-0.28, 0); s.lineTo(0.28, 0); s.lineTo(0, 0.7); return new THREE.ShapeGeometry(s); })();
 
-/** مبنى طيني نجدي: جدران سميكة، شرفات مثلثة، نوافذ مثلثية، باب خشبي */
+/** مبنى طيني نجدي: جدران سميكة مائلة، شرفات مثلثة فوق شريط جصّ أبيض، نوافذ بإطارات جصّية، باب خشبي غائر، مرازيب خشبية */
 export function NajdiHouse({ position, size = [10, 7, 8], rotation = 0, tint = '#d9b98a', towers = 0 }: { position: [number, number]; size?: [number, number, number]; rotation?: number; tint?: string; towers?: number }) {
   const [w, h, d] = size;
   const mat = usePBR('stucco', [Math.max(1, w / 3), Math.max(1, h / 3)], tint);
   const y = duneHeight(position[0], position[1]) - 0.3;
   const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: F.wood('#4b2c18'), roughness: 0.85 }), []);
-  const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a1b12', roughness: 1 }), []);
+  const plinth = useMemo(() => new THREE.MeshStandardMaterial({ map: mat.map, normalMap: mat.normalMap, color: new THREE.Color(tint).multiplyScalar(0.74), roughness: 1 }), [mat, tint]);
+  const wall = useMemo(() => {
+    const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * BATTER); p.setZ(i, p.getZ(i) * BATTER); }
+    g.computeVertexNormals(); return g;
+  }, [w, h, d]);
+  const kAt = (yy: number) => 1 - (1 - BATTER) * (yy / h);          // معامل الميل عند ارتفاع
+  const zf = (yy: number) => (d / 2) * kAt(yy);                       // موضع الواجهة الأمامية عند ارتفاع
   const mer = useMemo(() => {
     const m: THREE.Matrix4[] = [], o = new THREE.Object3D();
-    for (let x = -w / 2 + 0.5; x <= w / 2 - 0.4; x += 1.0) for (const z of [d / 2 - 0.25, -d / 2 + 0.25]) { o.position.set(x, h, z); o.updateMatrix(); m.push(o.matrix.clone()); }
-    for (let z = -d / 2 + 1.5; z <= d / 2 - 1.4; z += 1.0) for (const x of [w / 2 - 0.25, -w / 2 + 0.25]) { o.position.set(x, h, z); o.updateMatrix(); m.push(o.matrix.clone()); }
+    for (let x = -w / 2 + 0.5; x <= w / 2 - 0.4; x += 1.0) for (const z of [d / 2 - 0.25, -d / 2 + 0.25]) { o.position.set(x * BATTER, h, z * BATTER); o.updateMatrix(); m.push(o.matrix.clone()); }
+    for (let z = -d / 2 + 1.5; z <= d / 2 - 1.4; z += 1.0) for (const x of [w / 2 - 0.25, -w / 2 + 0.25]) { o.position.set(x * BATTER, h, z * BATTER); o.updateMatrix(); m.push(o.matrix.clone()); }
     return m;
   }, [w, h, d]);
-  const tri = useMemo(() => { const s = new THREE.Shape(); s.moveTo(-0.28, 0); s.lineTo(0.28, 0); s.lineTo(0, 0.7); return new THREE.ShapeGeometry(s); }, []);
-  useMemo(() => {
+  useColliders(() => {
     const c = Math.cos(rotation), s = Math.sin(rotation), hw = (Math.abs(w * c) + Math.abs(d * s)) / 2, hd = (Math.abs(w * s) + Math.abs(d * c)) / 2;
-    colliders.boxes.push({ x0: position[0] - hw, x1: position[0] + hw, z0: position[1] - hd, z1: position[1] + hd });
-  }, [position, rotation, w, d]);
+    return { boxes: [{ x0: position[0] - hw, x1: position[0] + hw, z0: position[1] - hd, z1: position[1] + hd }] };
+  }, [position[0], position[1], rotation, w, d]);
+  const nV = Math.max(2, Math.floor(w / 1.9));
   return (
     <group position={[position[0], y, position[1]]} rotation={[0, rotation, 0]}>
-      <mesh position={[0, h / 2, 0]} castShadow receiveShadow material={mat}><boxGeometry args={[w, h, d]} /></mesh>
+      <mesh position={[0, h / 2, 0]} castShadow receiveShadow material={mat} geometry={wall} />
+      {/* قاعدة أغمق (رطوبة الأرض) وشريط جصّ أبيض تحت الشرفات */}
+      <mesh position={[0, 0.35, 0]} material={plinth} receiveShadow><boxGeometry args={[w + 0.14, 0.7, d + 0.14]} /></mesh>
+      <mesh position={[0, h - 0.32, 0]} material={GYPSUM}><boxGeometry args={[w * kAt(h - 0.32) + 0.1, 0.2, d * kAt(h - 0.32) + 0.1]} /></mesh>
       <instancedMesh args={[merlon, mat, mer.length]} castShadow ref={(im) => { if (im) { mer.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; } }} />
-      {/* واجهة: باب ونوافذ مثلثية */}
-      <mesh position={[0, 1.4, d / 2 + 0.05]} material={wood} castShadow><boxGeometry args={[1.8, 2.8, 0.12]} /></mesh>
-      <mesh position={[0, 3.1, d / 2 + 0.06]} material={wood}><boxGeometry args={[2.2, 0.25, 0.2]} /></mesh>
-      {Array.from({ length: Math.max(2, Math.floor(w / 1.9)) }, (_, i) => {
-        const n = Math.max(2, Math.floor(w / 1.9));
-        return <mesh key={i} geometry={tri} material={dark} position={[-w / 2 + 1.2 + (i * (w - 2.4)) / (n - 1), h - 1.8, d / 2 + 0.02]} />;
-      })}
+      {/* واجهة: باب غائر بإطار جصّي ونوافذ مثلثية */}
+      <mesh position={[0, 1.4, zf(1.4) - 0.02]} material={wood}><boxGeometry args={[1.8, 2.8, 0.14]} /></mesh>
+      {[-1, 1].map((s) => <mesh key={s} position={[s * 1.02, 1.45, zf(1.45) + 0.03]} material={GYPSUM}><boxGeometry args={[0.16, 2.9, 0.26]} /></mesh>)}
+      <mesh position={[0, 2.98, zf(2.98) + 0.03]} material={GYPSUM}><boxGeometry args={[2.36, 0.18, 0.26]} /></mesh>
+      <mesh position={[0, 3.2, zf(3.2) + 0.02]} material={wood}><boxGeometry args={[2.5, 0.2, 0.3]} /></mesh>
+      {Array.from({ length: nV }, (_, i) => <mesh key={i} geometry={TRI} material={DARK} position={[-w / 2 + 1.2 + (i * (w - 2.4)) / (nV - 1), h - 1.8, zf(h - 1.8) + 0.02]} />)}
       {[-1, 1].map((s) => (
-        <group key={s} position={[s * (w / 2 - 1.8), 2.4, d / 2 + 0.03]}>
-          <mesh position={[0, 0, 0]} material={wood}><boxGeometry args={[1.0, 1.4, 0.1]} /></mesh>
-          <mesh position={[0, 0, 0.06]}><planeGeometry args={[0.8, 1.2]} /><meshStandardMaterial color="#1a0f08" emissive="#ffb25a" emissiveIntensity={0.9} /></mesh>
+        <group key={s} position={[s * (w / 2 - 1.8), 2.4, zf(2.4)]}>
+          <mesh material={GYPSUM}><boxGeometry args={[1.24, 1.64, 0.14]} /></mesh>
+          <mesh position={[0, 0, 0.03]} material={wood}><boxGeometry args={[1.0, 1.4, 0.14]} /></mesh>
+          <mesh position={[0, 0, 0.105]} material={GLOW}><planeGeometry args={[0.8, 1.2]} /></mesh>
+          <mesh position={[0, 0, 0.11]} material={BAR}><boxGeometry args={[0.05, 1.2, 0.02]} /></mesh>
+          <mesh position={[0, 0.1, 0.11]} material={BAR}><boxGeometry args={[0.8, 0.05, 0.02]} /></mesh>
         </group>
       ))}
+      {/* مرازيب خشبية */}
+      {[-0.3, 0.3].map((k) => <mesh key={k} position={[k * w, h - 0.75, zf(h - 0.75) + 0.3]} rotation={[0.22, 0, 0]} material={wood} castShadow><boxGeometry args={[0.13, 0.11, 0.9]} /></mesh>)}
       {towers > 0 && (
         <group position={[w / 2 - 1.6, 0, -d / 2 + 1.6]}>
           <mesh position={[0, (h + 4) / 2, 0]} castShadow material={mat}><boxGeometry args={[3.4, h + 4, 3.4]} /></mesh>
+          <mesh position={[0, h + 3.7, 0]} material={GYPSUM}><boxGeometry args={[3.5, 0.2, 3.5]} /></mesh>
           {[[-1.3, 1.3], [1.3, 1.3], [-1.3, -1.3], [1.3, -1.3], [0, 1.5], [0, -1.5], [1.5, 0], [-1.5, 0]].map(([x, z], i) => <mesh key={i} geometry={merlon} material={mat} position={[x, h + 4, z]} castShadow />)}
         </group>
       )}
@@ -61,18 +92,17 @@ export function NajdiHouse({ position, size = [10, 7, 8], rotation = 0, tint = '
   );
 }
 
+const HOUSES: { position: [number, number]; size: [number, number, number]; rotation: number; tint: string; towers?: number }[] = [
+  { position: [-52, -52], size: [16, 9, 11], rotation: 0.7, towers: 1, tint: '#d6b384' },
+  { position: [-66, -40], size: [11, 6.5, 9], rotation: 0.55, tint: '#e0c295' },
+  { position: [-42, -66], size: [10, 7.5, 9], rotation: 0.85, tint: '#cfa874' },
+  { position: [56, -50], size: [13, 8, 10], rotation: -0.7, tint: '#d9b98a', towers: 1 },
+  { position: [70, -36], size: [10, 6, 8], rotation: -0.6, tint: '#e3c79c' },
+  { position: [-66, 48], size: [12, 7, 9], rotation: 2.2, tint: '#d6b384' },
+];
 /** قلعة طينية على مشارف الواحة + بيوت متجاورة */
 export function Village() {
-  return (
-    <>
-      <NajdiHouse position={[-52, -52]} size={[16, 9, 11]} rotation={0.7} towers={1} tint="#d6b384" />
-      <NajdiHouse position={[-66, -40]} size={[11, 6.5, 9]} rotation={0.55} tint="#e0c295" />
-      <NajdiHouse position={[-42, -66]} size={[10, 7.5, 9]} rotation={0.85} tint="#cfa874" />
-      <NajdiHouse position={[56, -50]} size={[13, 8, 10]} rotation={-0.7} tint="#d9b98a" towers={1} />
-      <NajdiHouse position={[70, -36]} size={[10, 6, 8]} rotation={-0.6} tint="#e3c79c" />
-      <NajdiHouse position={[-66, 48]} size={[12, 7, 9]} rotation={2.2} tint="#d6b384" />
-    </>
-  );
+  return <>{HOUSES.map((hh, i) => <NajdiHouse key={i} {...hh} />)}</>;
 }
 
 /** بئر ماء بجرّة ودلو */
@@ -80,7 +110,7 @@ export function Well({ position }: { position: [number, number] }) {
   const map = useTexture('/textures/brick_albedo.jpg'); const nm = useTexture('/textures/brick_normal.jpg');
   const mat = useMemo(() => { map.wrapS = map.wrapT = nm.wrapS = nm.wrapT = THREE.RepeatWrapping; map.repeat.set(4, 1); nm.repeat.set(4, 1); map.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map, normalMap: nm, roughness: 1, color: '#d8c4a0' }); }, [map, nm]);
   const wood = useMemo(() => new THREE.MeshStandardMaterial({ map: F.wood('#5a3a22'), roughness: 0.9 }), []);
-  useMemo(() => colliders.circles.push({ x: position[0], z: position[1], r: 1.4 }), [position]);
+  useColliders(() => ({ circles: [{ x: position[0], z: position[1], r: 1.4 }] }), [position[0], position[1]]);
   return (
     <group position={[position[0], 0, position[1]]}>
       <mesh position={[0, 0.55, 0]} castShadow receiveShadow material={mat}><cylinderGeometry args={[1.15, 1.25, 1.1, 24, 1, true]} /></mesh>
@@ -94,52 +124,89 @@ export function Well({ position }: { position: [number, number] }) {
   );
 }
 
-/** صخور وشجيرات صحراوية موزّعة */
+// ---------- مناطق مصمَّمة لا يُنثر فيها شيء (خيمة، مضمار، سيجة، نقطة الدخول، عناصر قائمة) ----------
+const KEEP_OUT_BOXES: [number, number, number, number][] = [
+  [-9, 9, -20.5, -7.5],   // الخيمة ومدخلها
+  [-23, 23, 24, 50],      // مضمار الهجن
+  [-17, -7, 4, 14],       // لوحة السيجة
+  [-5, 5, 11, 23],        // نقطة الدخول وكاميرا شاشة البداية
+];
+const KEEP_OUT_CIRCLES: [number, number, number][] = [
+  [20, 14, 3], [16, 2, 2.8], [-17, 7, 2.8], [-24, -8, 2.8],                                   // البئر والجِمال
+  ...([[26, -6], [30, 2], [24, 10], [34, -12], [29, 14], [37, 6], [22, -14], [33, 22], [40, -2], [-30, 12], [-34, 4], [-27, 20], [-38, 16], [-22, -26], [-30, -20]] as [number, number][]).map(([x, z]) => [x, z, 1.8] as [number, number, number]), // النخيل
+  ...([[-32, 34], [16, -26], [-36, -8], [42, 18], [-20, -34]] as [number, number][]).map(([x, z]) => [x, z, 2.2] as [number, number, number]), // السدر
+  ...HOUSES.map((hh) => [hh.position[0], hh.position[1], Math.max(hh.size[0], hh.size[2]) * 0.72 + 1] as [number, number, number]),
+];
+const blocked = (x: number, z: number, pad = 0) => {
+  if (Math.abs(Math.hypot(x, z - 3) - 11) < 1.2 + pad) return true; // حلقة أعمدة الإنارة
+  for (const [x0, x1, z0, z1] of KEEP_OUT_BOXES) if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) return true;
+  for (const [cx, cz, r] of KEEP_OUT_CIRCLES) if (Math.hypot(x - cx, z - cz) < r + pad) return true;
+  return false;
+};
+
+/** صخور ناعمة منخفضة وخصل شجيرات صحراوية موزّعة خارج المناطق المصمَّمة */
 export function Scatter() {
+  const shadows = useGame((s) => s.settings.gfx) === 'high';
   const { rocks, shrubs } = useMemo(() => {
     let s = 17; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     const o = new THREE.Object3D();
-    const rocks: THREE.Matrix4[] = [], shrubs: THREE.Matrix4[] = [];
-    for (let i = 0; i < 90; i++) {
-      const a = r() * Math.PI * 2, d = 14 + Math.pow(r(), 0.7) * 100, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      o.position.set(x, duneHeight(x, z) + 0.1, z); o.rotation.set(r() * 3, r() * 6, r() * 3); const sc = 0.25 + Math.pow(r(), 3) * 1.8; o.scale.set(sc * (1 + r()), sc * 0.7, sc * (1 + r())); o.updateMatrix(); rocks.push(o.matrix.clone());
+    const rocks: THREE.Matrix4[][] = [[], [], []], shrubs: THREE.Matrix4[][] = [[], []];
+    for (let i = 0; i < 80; i++) {
+      const a = r() * Math.PI * 2, d = 24 + Math.pow(r(), 0.7) * 90, x = Math.cos(a) * d, z = Math.sin(a) * d, sc = 0.25 + Math.pow(r(), 2) * 0.6, k = Math.floor(r() * 3), sx = 1 + r() * 0.4, sz = 1 + r() * 0.4, ry = r() * 6, tx = (r() - 0.5) * 0.5, tz = (r() - 0.5) * 0.5;
+      if (blocked(x, z, sc * 1.6)) continue;
+      o.position.set(x, duneHeight(x, z) + sc * 0.12, z); o.rotation.set(tx, ry, tz); o.scale.set(sc * sx, sc * 0.8, sc * sz); o.updateMatrix(); rocks[k].push(o.matrix.clone());
     }
-    for (let i = 0; i < 140; i++) {
-      const a = r() * Math.PI * 2, d = 12 + r() * 95, x = Math.cos(a) * d, z = Math.sin(a) * d;
-      o.position.set(x, duneHeight(x, z), z); o.rotation.set(0, r() * 6, 0); const sc = 0.4 + r() * 0.9; o.scale.set(sc, sc * (0.6 + r() * 0.6), sc); o.updateMatrix(); shrubs.push(o.matrix.clone());
+    for (let i = 0; i < 46; i++) { // مجموعات من 1–3 شجيرات
+      const a = r() * Math.PI * 2, d = 13 + r() * 92, cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = 1 + Math.floor(r() * 3);
+      for (let j = 0; j < n; j++) {
+        const x = cx + (j ? (r() - 0.5) * 2.6 : 0), z = cz + (j ? (r() - 0.5) * 2.6 : 0), sc = (0.75 + r() * 0.85) * (j ? 0.7 : 1), ry = r() * 6, k = Math.floor(r() * 2), sy = 0.8 + r() * 0.4;
+        if (blocked(x, z, 0.9)) continue;
+        o.position.set(x, duneHeight(x, z) - 0.03, z); o.rotation.set(0, ry, 0); o.scale.set(sc, sc * sy, sc); o.updateMatrix(); shrubs[k].push(o.matrix.clone());
+      }
     }
     return { rocks, shrubs };
   }, []);
-  const set = (list: THREE.Matrix4[]) => (im: THREE.InstancedMesh | null) => { if (im) { list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; } };
-  const rockG = useMemo(() => organicGeo(2, 0.22, 4), []);
-  const bushG = useMemo(() => organicGeo(7, 0.38, 3, 0.7), []);
-  const nm = useTexture('/textures/brick_normal.jpg');
-  useMemo(() => { nm.wrapS = nm.wrapT = THREE.RepeatWrapping; nm.repeat.set(2, 2); }, [nm]);
+  const set = (list: THREE.Matrix4[]) => (im: THREE.InstancedMesh | null) => { if (im) { list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); } };
+  const rockG = useMemo(() => [facetRock(2), facetRock(9), facetRock(23)], []);
+  const bushG = useMemo(() => [tuftGeo(3, 11), tuftGeo(8, 9)], []);
+  const rockM = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), []);
+  const bushM = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), []);
   return (
     <>
-      <instancedMesh args={[rockG, undefined, rocks.length]} castShadow receiveShadow ref={set(rocks)}><meshStandardMaterial color="#9c8264" normalMap={nm} normalScale={new THREE.Vector2(1.4, 1.4)} roughness={1} /></instancedMesh>
-      <instancedMesh args={[bushG, undefined, shrubs.length]} castShadow ref={set(shrubs)}><meshStandardMaterial color="#7d8442" roughness={1} /></instancedMesh>
+      {rocks.map((list, k) => list.length > 0 && <instancedMesh key={'r' + k} args={[rockG[k], rockM, list.length]} castShadow={shadows} receiveShadow ref={set(list)} />)}
+      {shrubs.map((list, k) => list.length > 0 && <instancedMesh key={'s' + k} args={[bushG[k], bushM, list.length]} castShadow={shadows} ref={set(list)} />)}
     </>
   );
 }
 
+const SPAN = 12;
 /** أعمدة فوانيس وحبال إضاءة حول الساحة */
 export function LightPosts({ center = [0, 3] as [number, number], radius = 10 }) {
-  const posts = useMemo(() => Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * Math.PI * 2 + 0.3; return [center[0] + Math.cos(a) * radius, center[1] + Math.sin(a) * radius] as [number, number]; }), [center, radius]);
+  // العمود السادس كان على محور مدخل الخيمة تمامًا → أُزيح جانبًا
+  const posts = useMemo(() => Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * Math.PI * 2 + 0.3 + (i === 5 ? 0.6 : 0); return [center[0] + Math.cos(a) * radius, center[1] + Math.sin(a) * radius] as [number, number]; }), [center, radius]);
   const bulbs = useMemo(() => {
     const m: THREE.Matrix4[] = [], o = new THREE.Object3D();
     posts.forEach((p, i) => {
       const q = posts[(i + 1) % posts.length]; const a = new THREE.Vector3(p[0], 3.35, p[1]), b = new THREE.Vector3(q[0], 3.35, q[1]);
-      for (let k = 1; k < 18; k++) { const t = k / 18; o.position.lerpVectors(a, b, t); o.position.y -= Math.sin(t * Math.PI) * 0.9; o.updateMatrix(); m.push(o.matrix.clone()); }
+      for (let k = 1; k < SPAN; k++) { const t = k / SPAN; o.position.lerpVectors(a, b, t); o.position.y -= Math.sin(t * Math.PI) * 0.9 + 0.06; o.updateMatrix(); m.push(o.matrix.clone()); }
     });
     return m;
   }, [posts]);
   const lines = useMemo(() => posts.map((p, i) => {
     const q = posts[(i + 1) % posts.length]; const pts: THREE.Vector3[] = [];
-    for (let k = 0; k <= 18; k++) { const t = k / 18; pts.push(new THREE.Vector3(p[0] + (q[0] - p[0]) * t, 3.35 - Math.sin(t * Math.PI) * 0.9, p[1] + (q[1] - p[1]) * t)); }
+    for (let k = 0; k <= SPAN; k++) { const t = k / SPAN; pts.push(new THREE.Vector3(p[0] + (q[0] - p[0]) * t, 3.35 - Math.sin(t * Math.PI) * 0.9, p[1] + (q[1] - p[1]) * t)); }
     return new THREE.BufferGeometry().setFromPoints(pts);
   }), [posts]);
+  useEffect(() => () => lines.forEach((g) => g.dispose()), [lines]);
   const metal = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a1d12', metalness: 0.7, roughness: 0.45 }), []);
+  // لمبة صغيرة متوهّجة (لون ×1.6 يتجاوز عتبة التوهّج) تتدلّى من قاعدة داكنة على الحبل
+  const bulbGeo = useMemo(() => new THREE.SphereGeometry(0.045, 8, 6), []);
+  const sockGeo = useMemo(() => { const g = new THREE.CylinderGeometry(0.016, 0.022, 0.05, 6); g.translate(0, 0.055, 0); return g; }, []);
+  const fill = (color: (i: number) => THREE.Color | null) => (im: THREE.InstancedMesh | null) => {
+    if (!im) return;
+    bulbs.forEach((m, i) => { im.setMatrixAt(i, m); const c = color(i); if (c) im.setColorAt(i, c); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
+  };
   return (
     <>
       {posts.map(([x, z], i) => (
@@ -151,8 +218,11 @@ export function LightPosts({ center = [0, 3] as [number, number], radius = 10 })
         </group>
       ))}
       {lines.map((g, i) => <line key={i}><primitive object={g} attach="geometry" /><lineBasicMaterial color="#1a120c" /></line>)}
-      <instancedMesh args={[undefined, undefined, bulbs.length]} ref={(im) => { if (im) { bulbs.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, new THREE.Color().setHSL(0.09 + (i % 3) * 0.015, 1, 0.62)); }); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; } }}>
-        <sphereGeometry args={[0.085, 8, 6]} /><meshBasicMaterial color="#ffffff" toneMapped={false} />
+      <instancedMesh args={[bulbGeo, undefined, bulbs.length]} ref={fill((i) => new THREE.Color('#ffd08a').offsetHSL((i % 3) * 0.012 - 0.012, 0, 0).multiplyScalar(1.6))}>
+        <meshBasicMaterial color="#ffffff" toneMapped={false} />
+      </instancedMesh>
+      <instancedMesh args={[sockGeo, undefined, bulbs.length]} ref={fill(() => null)}>
+        <meshBasicMaterial color="#1a120c" />
       </instancedMesh>
     </>
   );

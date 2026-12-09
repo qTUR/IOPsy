@@ -17,7 +17,7 @@ function Stone({ p, i, from }: { p: number; i: number; from: number | null }) {
   const ref = useRef<THREE.Mesh>(null);
   const [tx, tz] = cellXZ(i);
   const init = useMemo(() => (from != null ? cellXZ(from) : [tx, tz]), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const geo = useMemo(() => organicGeo(p * 3, 0.07, 3, 0.55), [p]);
+  const geo = useMemo(() => organicGeo(p * 3, 0.07, 2, 0.55), [p]);
   useFrame((_, dt) => {
     const m = ref.current; if (!m) return; const k = 1 - Math.exp(-dt * 11);
     m.position.x += (tx - m.position.x) * k; m.position.z += (tz - m.position.z) * k;
@@ -63,7 +63,7 @@ export default function SigaBoard() {
   return (
     <group position={[SIGA_POS[0], 0, SIGA_POS[1]]}>
       {/* أرضية رمل مدكوك + حافة */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow><planeGeometry args={[7.2, 7.2]} /><meshStandardMaterial color="#e3c597" roughness={1} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow><planeGeometry args={[7.2, 7.2]} /><meshStandardMaterial color="#d9b47c" roughness={1} /></mesh>
       {[[0, -3.6, 7.4, 0.14], [0, 3.6, 7.4, 0.14], [-3.6, 0, 0.14, 7.4], [3.6, 0, 0.14, 7.4]].map(([x, z, w, d], k) => (
         <mesh key={k} position={[x, 0.04, z]} castShadow receiveShadow><boxGeometry args={[w, 0.08, d]} /><meshStandardMaterial color="#c9a46f" roughness={1} /></mesh>
       ))}

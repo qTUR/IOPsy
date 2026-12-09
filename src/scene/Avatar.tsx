@@ -1,7 +1,7 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { buildAvatar, EmoteName, Look } from './avatarBuilder';
+import { avatarStats, buildAvatar, EmoteName, Look } from './avatarBuilder';
 
 export interface AvatarHandle {
   setMoving: (v: boolean, speed?: number) => void;
@@ -10,11 +10,17 @@ export interface AvatarHandle {
   readonly sitting: boolean;
 }
 
+// للقياس من المتصفح: window.__avStats() → مثلثات ونداءات رسم كل شخصية حيّة
+const liveAvatars = new Set<THREE.Object3D>();
+(window as unknown as { __avStats: unknown }).__avStats = () => [...liveAvatars].map(avatarStats);
+
 /** شخصية كرتونية كاملة الجسم، حركتها بالكود */
 const Avatar = forwardRef<AvatarHandle, { look: Look; spin?: boolean }>(function Avatar({ look, spin }, ref) {
   const built = useMemo(() => buildAvatar(look), [look]);
   const holder = useRef<THREE.Group>(null);
   const st = useRef({ moving: false, speed: 1 });
+  // تحرير الأشكال المدموجة الخاصة بالمظهر عند تغيّره أو إزالة الشخصية (الخامات والأشكال المشتركة تبقى)
+  useEffect(() => { built.retain(); liveAvatars.add(built.group); return () => { liveAvatars.delete(built.group); built.release(); }; }, [built]);
   useImperativeHandle(ref, () => ({
     setMoving: (v, s = 1) => { st.current.moving = v; st.current.speed = s; },
     emote: (n) => built.emote(n),

@@ -4,6 +4,7 @@ import { useGame } from '../store';
 import { trackRefs } from '../media';
 import { useT } from '../i18n';
 import { useUI } from './uiStore';
+import Icon from './Icon';
 
 /** يربط مسار LiveKit بعنصر فيديو */
 export function useAttach(track: Track | undefined, muted = true) {
@@ -26,7 +27,7 @@ function Tile({ id, big, mirror }: { id: string; big?: boolean; mirror?: boolean
   return (
     <div className={'tile' + (speaking ? ' speaking' : '') + (big ? ' big' : '')} onClick={() => setBig(big ? null : id)} title={t('enlarge')}>
       <video ref={ref} autoPlay playsInline muted style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
-      <div className="tl"><span>{micOn ? '🎤' : '🔇'}</span> {id === me ? t('you_cam') : p?.name}</div>
+      <div className={'tl' + (micOn ? '' : ' muted')}><Icon n={micOn ? 'mic' : 'mic-off'} size={13} /><span>{id === me ? t('you_cam') : p?.name}</span></div>
     </div>
   );
 }
@@ -40,11 +41,11 @@ export function ScreenWindow({ id, onFull }: { id: string; onFull?: () => void }
   const [lv, setLv] = useState(0);
   return (
     <div className={'screenwin' + (lv ? ' enl' : '') + (lv === 2 ? ' full' : '')} style={lv === 1 ? { width: `min(${SW_MID}px, calc(100vw - 16px))` } : undefined}>
-      <div className="sw-h"><b>🖥 {t('screen_of', { n: name })}</b>
+      <div className="sw-h"><b><Icon n="screen" size={14} /><span>{t('screen_of', { n: name })}</span></b>
         <span>
-          <button onClick={() => setLv(Math.max(0, lv - 1))} disabled={lv === 0} title="−">−</button>
-          <button onClick={() => setLv(Math.min(2, lv + 1))} disabled={lv === 2} title="+">+</button>
-          <button onClick={() => setLv(lv === 2 ? 1 : 2)} title="⛶">{lv === 2 ? '✕' : '⛶'}</button>
+          <button onClick={() => setLv(Math.max(0, lv - 1))} disabled={lv === 0} title="−" aria-label="−"><Icon n="minus" size={16} /></button>
+          <button onClick={() => setLv(Math.min(2, lv + 1))} disabled={lv === 2} title="+" aria-label="+"><Icon n="plus" size={16} /></button>
+          <button onClick={() => setLv(lv === 2 ? 1 : 2)} title={lv === 2 ? t('close') : t('enlarge')} aria-label={lv === 2 ? t('close') : t('enlarge')}><Icon n={lv === 2 ? 'close' : 'expand'} size={16} /></button>
           {onFull && <button onClick={onFull}>{t('proj_open')}</button>}
         </span>
       </div>
@@ -67,10 +68,10 @@ export default function Tiles() {
   return (
     <div className="tiles">
       {sharers.slice(0, 1).map((id) => <ScreenWindow key={id} id={id} />)}
-      {ids.length > 0 && <button className="tiles-toggle" onClick={() => useUI.getState().setHideTiles(!hide)}>{hide ? '📹' : '▾'} {ids.length}</button>}
+      {ids.length > 0 && <button className="tiles-toggle" onClick={() => useUI.getState().setHideTiles(!hide)}><Icon n={hide ? 'camera' : 'chev-down'} size={14} />{ids.length}</button>}
       {!hide && (big && ids.includes(big) ? <Tile id={big} big /> : shows.map((id) => <Tile key={id} id={id} mirror={id === me} />))}
       {!hide && more > 0 && !big && <div className="more">+{more}</div>}
-      {proj.mode === 'screen' && <button className="tiles-toggle" onClick={() => setFull(true)}>🖥 {t('proj_open')}</button>}
+      {proj.mode === 'screen' && <button className="tiles-toggle" onClick={() => setFull(true)}><Icon n="screen" size={14} />{t('proj_open')}</button>}
     </div>
   );
 }

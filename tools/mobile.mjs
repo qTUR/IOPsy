@@ -71,8 +71,8 @@ await m.fill('.chatp .row input', 'السلام من الجوال'); await m.key
 if (!(await admin.locator('.chatp').count())) await admin.click('.toolbar button[title="الدردشة"]'); await admin.waitForSelector('.chatp .msg:has-text("السلام من الجوال")', { timeout: 8000 });
 ok(true, 'الجوال: رسالة الدردشة من الجوال تصل');
 await m.screenshot({ path: out + 'mob_chat.png' });
-await m.tap('.toolbar button[title="الألعاب"]'); await m.waitForSelector('.dock .gamesp'); await m.screenshot({ path: out + 'mob_games.png' });
-await m.tap('.toolbar button[title="الإعدادات"]'); await m.waitForSelector('.dock .settings'); await m.screenshot({ path: out + 'mob_settings.png' });
+await m.tap('.tb-more'); await m.tap('.toolbar button[title="الألعاب"]'); await m.waitForSelector('.dock .gamesp'); await m.screenshot({ path: out + 'mob_games.png' });
+await m.tap('.tb-more'); await m.tap('.toolbar button[title="الإعدادات"]'); await m.waitForSelector('.dock .settings'); await m.screenshot({ path: out + 'mob_settings.png' });
 ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'الجوال: لا تمرير أفقي أثناء اللعب');
 await m.tap('.settings .seg:nth-of-type(3) button:first-child').catch(() => {}); // جودة الرسوميات = أدنى
 await m.evaluate(() => window.__store.getState().setSettings({ gfx: 'min' })); await wait(2000);
@@ -81,10 +81,10 @@ ok(true, 'الجوال: وضع الرسوميات الأدنى يعمل (لقط�
 await m.evaluate(() => window.__store.getState().setSettings({ gfx: 'low' })); await wait(1500);
 
 // ===== السيجة باللمس =====
-await m.tap('.toolbar button[title="الألعاب"]').catch(() => {});
+await m.tap('.dock .ph button').catch(() => {});
 if (!(await admin.locator('.gamesp').count())) await admin.click('.toolbar button[title="الألعاب"]');
 await admin.waitForSelector('.gamesp'); await admin.click('.gm-card:has(h3:has-text("السيجة")) .gm-seat.s0 button');
-if (!(await m.locator('.gamesp').count())) await m.tap('.toolbar button[title="الألعاب"]');
+if (!(await m.locator('.gamesp').count())) { await m.tap('.tb-more'); await m.tap('.toolbar button[title="الألعاب"]'); }
 await m.waitForSelector('.gamesp'); await m.tap('.gm-card:has(h3:has-text("السيجة")) .gm-seat.s1 button');
 ok(await until(m, () => window.__store.getState().games.siga.status === 'playing'), 'الجوال: الجلوس للسيجة باللمس');
 await m.tap('.dock .ph button'); // أغلق اللوحة
