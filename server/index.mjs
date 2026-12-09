@@ -87,7 +87,8 @@ const ZONES = [
 const zoneCap = (room, z) => (z.id === 'group' ? room.groupCap : z.cap);
 function voiceMsg(room) {
   const inn = {}; for (const q of room.players.values()) if (q.zone) inn[q.id] = q.zone;
-  return { t: 'voice', mode: room.voiceMode, zones: ZONES.map((z) => ({ ...z, cap: zoneCap(room, z) })), in: inn };
+  const call = room.callAll ? [...room.players.values()].find((q) => q.role === 'owner')?.id ?? '' : ''; // نداء المدير: يلغي الجلسات الخاصة ويُسمع عند الكل
+  return { t: 'voice', call, mode: room.voiceMode, zones: ZONES.map((z) => ({ ...z, cap: zoneCap(room, z) })), in: inn };
 }
 function updateZone(room, p) {
   const z = ZONES.find((z) => Math.abs(p.x - z.x) <= z.h && Math.abs(p.z - z.z) <= z.h);
@@ -303,6 +304,7 @@ async function handleAct(room, p, m) {
     // ---- للمدير فقط ----
     case 'lock': case 'unlock': if (!owner) return deny(); room.locked = m.a === 'lock'; return toRoom(room, { t: 'locked', v: room.locked });
     case 'voice': if (!owner) return deny(); room.voiceMode = m.v === 'near' ? 'near' : 'global'; return toRoom(room, voiceMsg(room));
+    case 'callall': if (!owner) return deny(); room.callAll = !!m.v; return toRoom(room, voiceMsg(room));
     case 'groupcap': if (!owner) return deny(); room.groupCap = clamp(parseInt(m.n, 10) || 6, 2, 12); return toRoom(room, voiceMsg(room));
     case 'end': if (!owner) return deny(); return endRoom(room, 'ended');
     case 'promote': case 'demote': {

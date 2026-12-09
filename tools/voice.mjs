@@ -25,11 +25,16 @@ await tp(admin, 21.6, -2.4);
 ok((await zoneOf(admin)) === null, 'الثالث لا يدخل جلسة ممتلئة (سعة 2)');
 await admin.evaluate(() => { window.__cam.yaw = 0; window.__cam.pitch = 0.5; window.__cam.dist = 8; }); await tp(admin, 22, 2); await wait(1200);
 await admin.screenshot({ path: out + 'vz_duo.png' });
+await admin.click('.toolbar button[title="الإدارة"]'); await admin.waitForSelector('.manage'); await admin.click('.manage .seg.call button:nth-child(2)');
+ok(await until(a, () => { const s = window.__store.getState(); return !!s.voice.call && s.role !== 'owner' && s.players[s.voice.call]?.role === 'owner'; }), 'المدير يلغي الجلسات الخاصة ومن داخلها يُبلَّغ');
+ok(await until(a, () => document.querySelector('.voicechip.in')?.textContent.includes('ألغى')), 'تنبيه الإلغاء يظهر لمن في الجلسة');
+await admin.click('.manage .seg.call button:nth-child(1)'); ok(await until(a, () => !window.__store.getState().voice.call), 'إرجاع الخصوصية');
+await admin.click('.toolbar button[title="الإدارة"]');
 await tp(b, 0, 16);
 ok(await until(a, () => Object.values(window.__store.getState().voice.in).length === 1), 'الخروج من المربع يُخرج من الجلسة');
 // المدير: وضع الصوت وسعة القروب
 await admin.click('.toolbar button[title="الإدارة"]'); await admin.waitForSelector('.manage');
-await admin.click('.manage .seg.sm button:nth-child(2)');
+await admin.click('.manage .seg.sm:not(.call) button:nth-child(2)');
 ok(await until(a, () => window.__store.getState().voice.mode === 'near'), 'المدير يفعّل الصوت المحيطي للجميع');
 ok(await until(b, () => !!document.querySelector('.voicechip')), 'شريط الصوت المحيطي يظهر للمشارك');
 await admin.click('.manage .stepper button:last-child'); await admin.click('.manage .stepper button:last-child');

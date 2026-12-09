@@ -12,4 +12,7 @@ assert.equal(hearGain(v('global', { a: 'duo1' }), 'a', A, 'b', close), 0);      
 assert.equal(hearGain(v('near', { a: 'duo1', b: 'duo1' }), 'a', A, 'b', far), 1);    // معًا: يسمعان بعضهما
 assert.equal(hearGain(v('global', { b: 'table' }), 'a', A, 'b', far), 0);            // طاولة: البعيد لا يسمع
 assert.equal(hearGain(v('global', { b: 'table' }), 'a', A, 'b', { x: 1, z: 0 }), 1); // والقريب يسمع
+const c = { ...v('near', { a: 'duo1', b: 'duo1' }), call: 'adm' };
+assert.equal(hearGain(c, 'a', A, 'adm', far), 1);                                    // نداء المدير: يُسمع داخل الجلسة ولو بعيد
+assert.equal(hearGain({ ...v('global', { b: 'duo1' }), call: 'adm' }, 'a', A, 'b', close), 1); // والجلسة لم تعد خاصة
 console.log('hearing ok');

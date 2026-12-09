@@ -72,7 +72,7 @@ function handle(m: any) {
     case 'locked': useGame.setState({ locked: m.v }); break;
     case 'draw': onDraw(m); break;
     case 'chess': { const { t: _t, ...st } = m; void _t; useChess.setState(st); break; }
-    case 'voice': useGame.setState({ voice: { mode: m.mode, zones: m.zones, in: m.in } }); break;
+    case 'voice': useGame.setState({ voice: { call: m.call, mode: m.mode, zones: m.zones, in: m.in } }); break;
     case 'chat': {
       const msg = { id: m.id, name: m.name, text: m.text, ts: m.ts };
       useGame.setState({ chat: [...S.chat.slice(-119), msg], says: { ...S.says, [m.id]: { text: m.text, until: Date.now() + 6500 } } }); break;

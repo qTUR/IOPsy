@@ -29,6 +29,9 @@ export default function Manage() {
           ))}
         </div>
         {role === 'owner' && <div className="mg-sec">
+          <div className="sw-row"><span><Icon n="unlock" size={18} />{t('call_all')}</span>
+            <div className="seg sm call">{[false, true].map((v) => <button key={String(v)} className={!!voice.call === v ? 'sel' : ''} aria-pressed={!!voice.call === v} onClick={() => act('callall', { v })}>{t(v ? 'call_on' : 'call_off')}</button>)}</div>
+          </div>
           <div className="sw-row"><span><Icon n="sound-on" size={18} />{t('voice_mode')}</span>
             <div className="seg sm">{(['global', 'near'] as const).map((v) => <button key={v} className={voice.mode === v ? 'sel' : ''} aria-pressed={voice.mode === v} onClick={() => act('voice', { v })}>{t(v === 'near' ? 'voice_near' : 'voice_global')}</button>)}</div>
           </div>
