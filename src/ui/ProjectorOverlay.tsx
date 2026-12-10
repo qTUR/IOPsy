@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../store';
-import { proj as projSend } from '../net';
+import { act, proj as projSend } from '../net';
 import { trackRefs } from '../media';
 import { drawIdle, drawPdfPage, syncFileVideo } from '../projector';
 import { useT } from '../i18n';
@@ -13,8 +13,9 @@ export default function ProjectorOverlay() {
   const t = useT();
   const { proj, role, players } = useGame();
   useGame((s) => s.media.v);
-  const setFull = useUI((s) => s.setProjFull);
-  const owner = role === 'owner';
+  const setFullRaw = useUI((s) => s.setProjFull), focus = useGame((s) => s.focus);
+  const owner = role === 'owner', staff = owner || role === 'mod';
+  const setFull = (v: boolean) => { if (!focus) setFullRaw(v); }; // في وضع التركيز لا يُغلق العرض إلا بإنهاء التركيز
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), vid = useRef<HTMLVideoElement>(null);
   const [size, setSize] = useState({ w: 1280, h: 720 });
 
@@ -33,10 +34,10 @@ export default function ProjectorOverlay() {
     const el = vid.current; if (!el || proj.mode !== 'video' || !proj.video) return;
     syncFileVideo(proj.video, el); const i = setInterval(() => proj.video && syncFileVideo(proj.video, el), 2000); return () => { clearInterval(i); el.pause(); };
   }, [proj.mode, proj.video]);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); if (owner && proj.mode === 'pdf') { if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') projSend('page', { page: proj.page + 1 }); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') projSend('page', { page: proj.page - 1 }); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [owner, proj, setFull]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); if (owner && proj.mode === 'pdf') { if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') projSend('page', { page: proj.page + 1 }); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') projSend('page', { page: proj.page - 1 }); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [owner, proj, focus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="povl" onClick={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
+    <div className={'povl' + (focus ? ' focus' : '')} onClick={(e) => { if (e.target === e.currentTarget) setFull(false); }}>
       <div className="po-h">
         <b><Icon n={proj.mode === 'pdf' ? 'doc' : proj.mode === 'screen' ? 'screen' : proj.mode === 'video' ? 'film' : 'projector'} size={18} />{proj.mode === 'pdf' ? proj.pdf?.name : proj.mode === 'screen' ? t('screen_of', { n: players[proj.screenBy ?? '']?.name ?? '' }) : proj.mode === 'video' ? proj.video?.name : t('proj_idle')}</b>
         {owner && proj.mode === 'pdf' && proj.pdf && (
@@ -47,7 +48,9 @@ export default function ProjectorOverlay() {
           </span>
         )}
         {!owner && proj.mode === 'pdf' && proj.pdf && <span>{t('page')} {proj.page} {t('of')} {proj.pdf.pages}</span>}
-        <button onClick={() => setFull(false)}><Icon n="close" size={16} />{t('close')}</button>
+        {staff && <button className={focus ? 'on' : ''} aria-pressed={focus} onClick={() => act('focus', { v: !focus })}><Icon n="expand" size={16} />{t(focus ? 'focus_end' : 'focus_start')}</button>}
+        {focus && !staff && <span className="po-focus">{t('focus_note')}</span>}
+        {!focus && <button onClick={() => setFull(false)}><Icon n="close" size={16} />{t('close')}</button>}
       </div>
       <div className="po-b" ref={box}>
         {proj.mode === 'pdf' && <canvas ref={canvas} style={{ width: '100%', height: '100%' }} />}

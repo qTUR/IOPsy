@@ -39,6 +39,7 @@ function resolve(p: THREE.Vector3) {
 }
 
 const _cam = new THREE.Vector3();
+(window as unknown as { __player: unknown }).__player = player;
 (window as unknown as { __tp: unknown }).__tp = (x: number, z: number) => player.pos.set(x, 0, z);
 
 export default function Player() {
@@ -107,7 +108,7 @@ export default function Player() {
     ix += touch.x; iz += touch.z;
     const gs = useGame.getState(); const seekerLock = gs.games.hs.phase === 'counting' && gs.games.hs.seeker === gs.myId;
     const rc = gs.games.race, raceRole = rc.phase !== 'idle' && rc.joined.includes(gs.myId), raceView = rc.phase !== 'idle' && (raceRole || useUI.getState().raceCam);
-    if (seekerLock || (raceRole && (rc.phase === 'countdown' || rc.phase === 'racing'))) { ix = 0; iz = 0; }
+    if (gs.focus || seekerLock || (raceRole && (rc.phase === 'countdown' || rc.phase === 'racing'))) { ix = 0; iz = 0; }
     if (group.current) group.current.visible = !raceRole;
     const l = Math.hypot(ix, iz);
     const run = k.has('shift') || touch.run;

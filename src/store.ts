@@ -63,6 +63,7 @@ interface State {
   role: Role;
   roomCode: string;
   locked: boolean;
+  focus: boolean; // وضع التركيز: الحركة متوقفة والعارض بملء الشاشة
   token: string;
   players: Record<string, Remote>;
   chat: ChatMsg[];
@@ -84,7 +85,7 @@ interface State {
 }
 export const useGame = create<State>((set) => ({
   phase: 'join', mode: 'user', name: '', look: DEFAULT_LOOK, settings: loadSettings(),
-  conn: { status: 'idle' }, myId: '', role: 'user', roomCode: '', locked: false, token: '', players: {}, chat: [], says: {},
+  conn: { status: 'idle' }, myId: '', role: 'user', roomCode: '', locked: false, focus: false, token: '', players: {}, chat: [], says: {},
   perm: { mic: true, cam: true, screen: false }, gperm: { mic: true, cam: true, screen: true }, proj: IDLE_PROJ, voice: IDLE_VOICE,
   media: { mic: false, cam: false, screen: false, speaking: {}, micOn: {}, v: 0, state: 'off' },
   toast: null,

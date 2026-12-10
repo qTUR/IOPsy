@@ -117,6 +117,7 @@ export default function Hud() {
   const t = useT();
   const { conn } = useGame();
   const { panel, projFull, camPreview } = useUI();
+  const focus = useGame((s) => s.focus);
   return (
     <div className="hud">
       <RoomBar />
@@ -143,7 +144,7 @@ export default function Hud() {
         </Suspense>
       </div>
       <Toolbar />
-      {projFull && <Suspense fallback={null}><ProjectorOverlay /></Suspense>}
+      {(projFull || focus) && <Suspense fallback={null}><ProjectorOverlay /></Suspense>}
       {camPreview && <Suspense fallback={null}><CamPreview /></Suspense>}
     </div>
   );

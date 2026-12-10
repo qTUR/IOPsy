@@ -12,13 +12,14 @@ const KINDS: { w: keyof Perm; ic: IconName; off: IconName; key: Key; gkey: Key }
 /** لوحة إدارة الوسائط (للمدير والمشرفين): كتم الجميع + تقييد الميكروفون/الكاميرا/المشاركة */
 export default function Manage() {
   const t = useT();
-  const { players, myId, role, gperm, voice } = useGame();
+  const { players, myId, role, gperm, voice, focus } = useGame();
   const gcap = voice.zones.find((z) => z.id === 'group')?.cap ?? 6;
   const targets = Object.values(players).filter((p) => p.id !== myId && (role === 'owner' ? p.role !== 'owner' : p.role === 'user'));
   return (
     <div className="panel manage">
       <PanelHead icon="shield" title={t('mng_title')} />
       <div className="mg-body">
+        <button className={'bigbtn focusbtn' + (focus ? ' on' : '')} aria-pressed={focus} onClick={() => act('focus', { v: !focus })}><Icon n="expand" size={18} />{t(focus ? 'focus_end' : 'focus_start')}</button>
         <button className="bigbtn" onClick={() => act('muteall')}><Icon n="mic-off" size={18} />{t('mute_all')}</button>
         <div className="mg-sec">
           {KINDS.map((k) => (

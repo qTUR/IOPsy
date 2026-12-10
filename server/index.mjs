@@ -177,7 +177,7 @@ function addPlayer(room, ws, name, look, role) {
   const p = { id, token, ws, name: nm, look: cleanLook(look), role, x: sp.x, z: sp.z, ry: Math.PI, mv: 0, sit: 0, room: room.code, lastChat: 0, gone: 0, dirty: true, perm: defaultPerm(role), permBy: {} };
   room.players.set(id, p); byToken.set(token, p); ws._p = p; return p;
 }
-function projStop(room) { room.proj = { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }; toRoom(room, { t: 'proj', proj: room.proj, now: Date.now() }); }
+function projStop(room) { if (room.focus) { room.focus = false; toRoom(room, { t: 'focus', v: false }); } room.proj = { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }; toRoom(room, { t: 'proj', proj: room.proj, now: Date.now() }); }
 function removePlayer(room, p, reason) {
   room.players.delete(p.id); byToken.delete(p.token); chessSeats(room);
   playerGone(room, p.id, (m) => toRoom(room, m));
@@ -192,7 +192,7 @@ function endRoom(room, why = 'ended') {
 }
 async function welcome(room, p) {
   const lk = livekitRunning() ? { token: await makeToken(room.code, p, effPerm(room, p)) } : null;
-  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
+  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, focus: !!room.focus, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
 }
 
 // ---------- HTTP ----------
@@ -301,6 +301,8 @@ async function handleAct(room, p, m) {
   const owner = p.role === 'owner', staff = isStaff(p);
   const deny = () => send(ws, { t: 'err', c: 'forbidden' });
   switch (m.a) {
+    // وضع التركيز: الكل يتوقف عن الحركة ويشاهد العارض بملء الشاشة (مدير أو مشرف)
+    case 'focus': if (!staff) return deny(); room.focus = !!m.v; return toRoom(room, { t: 'focus', v: room.focus });
     // ---- للمدير فقط ----
     case 'lock': case 'unlock': if (!owner) return deny(); room.locked = m.a === 'lock'; return toRoom(room, { t: 'locked', v: room.locked });
     case 'voice': if (!owner) return deny(); room.voiceMode = m.v === 'near' ? 'near' : 'global'; return toRoom(room, voiceMsg(room));
@@ -437,7 +439,7 @@ wss.on('connection', (ws, req) => {
     switch (m.t) {
       case 'm': {
         if (![m.x, m.z, m.ry].every(Number.isFinite)) return;
-        if (movementLocked(room, p.id)) return;
+        if (movementLocked(room, p.id) || room.focus) return;
         const d = Math.hypot(m.x, m.z); const k = d > BOUND ? BOUND / d : 1;
         p.x = m.x * k; p.z = m.z * k; p.ry = m.ry; p.mv = m.mv ? 1 : 0; p.sit = m.sit ? 1 : 0; p.dirty = true; updateZone(room, p); return;
       }

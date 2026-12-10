@@ -30,7 +30,7 @@ function applyWelcome(m: any) {
   live.clear();
   for (const p of m.players) { players[p.id] = mkRemote(p); live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit }); }
   const mine = players[m.id];
-  useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ, voice: m.voice ?? IDLE_VOICE });
+  useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, focus: !!m.focus, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ, voice: m.voice ?? IDLE_VOICE });
   setSkew(m.now);
   if (m.chess) { const { t: _t, ...st } = m.chess; void _t; useChess.setState(st); }
   useGame.setState({ games: { siga: m.games?.siga ?? null, hs: m.games?.hs ?? IDLE_HS, race: m.games?.race ?? IDLE_RACE } });
@@ -70,6 +70,7 @@ function handle(m: any) {
       useGame.setState({ games: { ...S.games, [m.g]: m.s } as typeof S.games }); break;
     }
     case 'locked': useGame.setState({ locked: m.v }); break;
+    case 'focus': useGame.setState({ focus: !!m.v }); break;
     case 'draw': onDraw(m); break;
     case 'chess': { const { t: _t, ...st } = m; void _t; useChess.setState(st); break; }
     case 'voice': useGame.setState({ voice: { call: m.call, mode: m.mode, zones: m.zones, in: m.in } }); break;
@@ -95,7 +96,7 @@ function handle(m: any) {
 function toLobby(msg: string) {
   useGame.setState({ games: { siga: null, hs: IDLE_HS, race: IDLE_RACE } });
   sessionStorage.removeItem(TOKEN_KEY); live.clear(); disconnectMedia();
-  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, conn: { status: 'idle', error: msg || undefined } });
+  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', focus: false, token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, conn: { status: 'idle', error: msg || undefined } });
 }
 
 function open(first: object): Promise<void> {
