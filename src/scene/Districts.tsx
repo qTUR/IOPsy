@@ -21,6 +21,12 @@ export default function Districts() {
       <LightPosts center={[-62, 4]} radius={9} />
       <Camel position={[-50, 0, -8]} rotation={-0.8} />
       <Camel position={[10, 0, -56]} rotation={0.4} />
+      {/* سمرة الجنوب خلف المضمار + قافلة شرقًا */}
+      <FirePit position={[0, 0, 72]} />
+      <LightPosts center={[0, 72]} radius={9} />
+      <Camel position={[88, 0, -18]} rotation={-0.35} />
+      <Camel position={[92, 0, -11]} rotation={-0.35} anim="Idle_02" />
+      <Camel position={[95, 0, -4]} rotation={-0.3} />
       {/* المنصة: خلفية سدو على عمودين، وصفوف مساند للجمهور شمالها */}
       <group position={[STAGE[0], 0, STAGE[1]]}>
         {[-3, 3].map((x) => <mesh key={x} position={[x, 1.6, 2.7]} castShadow><cylinderGeometry args={[0.07, 0.09, 3.2, 10]} /><meshStandardMaterial map={wood} color="#4a2d1a" roughness={0.85} /></mesh>)}

@@ -12,7 +12,7 @@ const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a
 
 /** شخصية لاعب آخر: تتحرك بسلاسة نحو آخر موضع وصل من الخادم */
 // عدد الشخصيات الكاملة (الأقرب إليّ)؛ الباقي يُرسم مجسّمًا مبسّطًا بلا عظام ولا اسم حتى لا يثقل المشهد مع الأعداد الكبيرة
-const FULL: Record<Gfx, number> = { high: 24, low: 12, min: 6 };
+const FULL: Record<Gfx, number> = { high: 16, low: 10, min: 6 };
 const farBody = new THREE.CapsuleGeometry(0.25, 0.95, 4, 10), farHead = new THREE.SphereGeometry(0.17, 12, 10), farCloth = new THREE.SphereGeometry(0.21, 12, 10);
 const mat = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
 const farSkin = mat('#d9a880');

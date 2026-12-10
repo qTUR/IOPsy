@@ -14,7 +14,7 @@ await page.click('.tabs button:nth-child(2)'); await page.fill('input:not([type=
 await page.waitForSelector('.roombar'); const code = (await page.textContent('.rb-code b')).trim();
 const bots = [];
 const add = (n) => Promise.all(Array.from({ length: n }, (_, k) => new Promise((res) => {
-  const i = bots.length + k, ws = new WebSocket(`ws://localhost:${PORT}/ws`), b = { ws, a: Math.random() * 6.28, x: Math.random() * 130 - 65, z: Math.random() * 110 - 55 };
+  const i = bots.length + k, ws = new WebSocket(`ws://localhost:${PORT}/ws`), b = { ws, a: Math.random() * 6.28, x: Math.random() * 170 - 85, z: Math.random() * 150 - 70 };
   ws.on('open', () => ws.send(JSON.stringify({ t: 'join', code, name: 'ضيف ' + i, look: { g: i % 2 ? 'f' : 'm', c: i % 4 > 1 ? 1 : 0 } })));
   ws.on('message', (d) => { if (JSON.parse(d).t === 'welcome') res(b); });
 }))).then((l) => bots.push(...l));

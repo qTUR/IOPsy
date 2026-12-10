@@ -8,7 +8,7 @@ import ProjectorScreen from './ProjectorScreen';
 
 export const HALF_W = 11.8, BACK = -4.4, FRONT = 4.8, RIDGE_Z = -0.5;
 export const TENT_POS: [number, number, number] = [0, 0, -14];
-export const TENT_POLES: [number, number][] = [-10, -5, 0, 5, 10].flatMap((x) => [[x, 4.4], [x, RIDGE_Z]] as [number, number][]);
+export const TENT_POLES = [-10, -5, 0, 5, 10].map((x) => [x, 4.4] as [number, number]); // أعمدة الواجهة فقط: أعمدة الوسط كانت تحجب الشاشة فأُزيلت;
 export const roofY = (x: number, z: number) => {
   const base = z < RIDGE_Z ? 3.5 - (RIDGE_Z - z) * 0.38 : 3.5 - (z - RIDGE_Z) * 0.26;
   return base + 0.16 * Math.cos((x * Math.PI * 2) / 5) * (1 - Math.min(1, Math.abs(z - RIDGE_Z) / 5));
@@ -139,7 +139,7 @@ export default function BedouinTent({ position = TENT_POS }) {
       {/* ستارة حافة السقف الأمامية */}
       <mesh position={[0, roofY(0, FRONT) - 0.15, FRONT]} castShadow><planeGeometry args={[HALF_W * 2 + 0.1, 0.3]} /><meshStandardMaterial map={wallMap} side={THREE.DoubleSide} roughness={0.95} /></mesh>
       {/* أعمدة */}
-      {[-10, -5, 0, 5, 10].flatMap((x) => [[x, 4.4, 1.9], [x, RIDGE_Z, 3.4]].map(([px2, z, h]) => (
+      {[-10, -5, 0, 5, 10].flatMap((x) => [[x, 4.4, 1.9]].map(([px2, z, h]) => (
         <mesh key={`${x}-${z}`} position={[px2, h / 2, z]} castShadow><cylinderGeometry args={[0.07, 0.09, h, 10]} /><meshStandardMaterial color="#4a2d1a" map={woodMap} roughness={0.8} /></mesh>
       )))}
       {/* أرضية وسجاد */}

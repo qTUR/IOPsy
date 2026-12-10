@@ -94,6 +94,9 @@ export default function World({ onReady }: { onReady?: () => void }) {
   const phase = useGame((s) => s.phase);
   const gfx = useGame((s) => s.settings.gfx), min = gfx === 'min';
   const sun = useRef<THREE.DirectionalLight>(null), dyn = useRef<THREE.Group>(null);
+  const frame = useRef(0);
+  // الجودة العالية: خريطة ظل الشمس تُحدَّث كل إطارين (المشهد صار واسعًا، والفرق لا يُرى)
+  useFrame(() => { const s = sun.current; if (s && gfx === 'high') { s.shadow.autoUpdate = false; s.shadow.needsUpdate = frame.current++ % 2 === 0; } });
   useMemo(() => { colliders.circles.length = 0; colliders.boxes.length = 0; }, []); // مشهد جديد (تغيير الجودة يعيد إنشاءه): نبدأ بحواجز نظيفة
   return (
     <>
@@ -110,8 +113,8 @@ export default function World({ onReady }: { onReady?: () => void }) {
       <hemisphereLight args={['#b7c4e8', '#e0a878', 0.85]} />
       <directionalLight
         ref={sun} position={SUN} intensity={3.4} color="#ffcf9a" castShadow={!min}
-        shadow-mapSize={gfx === 'high' ? [4096, 4096] : [2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.035} shadow-radius={3}
-        shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-camera-near={10} shadow-camera-far={230}
+        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.035} shadow-radius={3}
+        shadow-camera-left={-114} shadow-camera-right={114} shadow-camera-top={114} shadow-camera-bottom={-114} shadow-camera-near={10} shadow-camera-far={230}
       />
       <Ground />
       <Mountains />

@@ -9,7 +9,7 @@ import { cushion, sadu, wood } from './fabrics';
 import { player } from './Player';
 import { cells, GLYPH, useChess } from '../chess';
 
-const NAME: Record<string, Key> = { group: 'vz_group', group2: 'vz_group', group3: 'vz_group', table: 'vz_table', stage: 'vz_stage' };
+const NAME: Record<string, Key> = { group: 'vz_group', group2: 'vz_group', group3: 'vz_group', group4: 'vz_group', table: 'vz_table', stage: 'vz_stage' };
 
 /** رقعة الطاولة تعرض وضع اللعبة الحالي لكل من يمر */
 function chessTex(fen: string) {

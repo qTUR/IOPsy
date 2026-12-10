@@ -25,7 +25,7 @@ ok((await next(a, 'joined'))?.p?.name === 'سعد', 'الأدمن يستلم د�
 u1.send(JSON.stringify({ t: 'm', x: 3, z: 5, ry: 1, mv: 1, sit: 0 })); await wait(250);
 let st = null; for (let i = 0; i < 6 && !st; i++) { const x = await next(a, 's', 400); if (x && x.p.some((r) => r[0] === w1.id && r[1] === 3 && r[2] === 5)) st = x; } ok(!!st, 'مزامنة الحركة');
 u1.send(JSON.stringify({ t: 'm', x: 9999, z: 9999, ry: 0, mv: 0, sit: 0 })); await wait(250);
-let far = null; for (let i = 0; i < 6 && !far; i++) { const x = await next(a, 's', 400); const row = x?.p.find((r) => r[0] === w1.id && r[1] !== 3); if (row) far = row; } ok(far && Math.hypot(far[1], far[2]) <= 82.01, 'تقييد الحدود في الخادم');
+let far = null; for (let i = 0; i < 6 && !far; i++) { const x = await next(a, 's', 400); const row = x?.p.find((r) => r[0] === w1.id && r[1] !== 3); if (row) far = row; } ok(far && Math.hypot(far[1], far[2]) <= 108.01, 'تقييد الحدود في الخادم');
 
 u1.send(JSON.stringify({ t: 'act', a: 'lock' })); ok((await next(u1, 'err'))?.c === 'forbidden', 'المشارك لا يقفل الغرفة');
 u1.send(JSON.stringify({ t: 'act', a: 'kick', id: w.id })); ok((await next(u1, 'err'))?.c === 'forbidden', 'المشارك لا يطرد الأدمن');
