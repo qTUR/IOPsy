@@ -9,7 +9,7 @@ import { cushion, sadu, wood } from './fabrics';
 import { player } from './Player';
 import { cells, GLYPH, useChess } from '../chess';
 
-const NAME: Record<string, Key> = { duo1: 'vz_duo', duo2: 'vz_duo', group: 'vz_group', table: 'vz_table' };
+const NAME: Record<string, Key> = { group: 'vz_group', group2: 'vz_group', table: 'vz_table' };
 
 /** رقعة الطاولة تعرض وضع اللعبة الحالي لكل من يمر */
 function chessTex(fen: string) {
@@ -38,7 +38,7 @@ function ZoneSpot({ z }: { z: Zone }) {
     if (!table) return; const c = { x: z.x, z: z.z, r: 0.55 }; colliders.circles.push(c);
     return () => { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); };
   }, [table, z.x, z.z]);
-  const seats = z.id === 'group' ? 8 : 2, ring = z.id === 'group' ? z.h - 0.75 : 0.95;
+  const grp = z.id.startsWith('group'), seats = grp ? 8 : 2, ring = grp ? z.h - 0.75 : 0.95;
   const p = z.h - 0.08;
   return (
     <group position={[z.x, 0, z.z]}>

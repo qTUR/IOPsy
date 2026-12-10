@@ -6,9 +6,9 @@ import * as F from './fabrics';
 import { colliders, zones } from './terrain';
 import ProjectorScreen from './ProjectorScreen';
 
-export const HALF_W = 6.8, BACK = -4.4, FRONT = 4.8, RIDGE_Z = -0.5;
+export const HALF_W = 11.8, BACK = -4.4, FRONT = 4.8, RIDGE_Z = -0.5;
 export const TENT_POS: [number, number, number] = [0, 0, -14];
-export const TENT_POLES: [number, number][] = [[-5, 4.4], [0, 4.4], [5, 4.4], [-5, RIDGE_Z], [0, RIDGE_Z], [5, RIDGE_Z]];
+export const TENT_POLES: [number, number][] = [-10, -5, 0, 5, 10].flatMap((x) => [[x, 4.4], [x, RIDGE_Z]] as [number, number][]);
 export const roofY = (x: number, z: number) => {
   const base = z < RIDGE_Z ? 3.5 - (RIDGE_Z - z) * 0.38 : 3.5 - (z - RIDGE_Z) * 0.26;
   return base + 0.16 * Math.cos((x * Math.PI * 2) / 5) * (1 - Math.min(1, Math.abs(z - RIDGE_Z) / 5));
@@ -17,7 +17,7 @@ const CUSH = ['#8f1d1d', '#c88a2b', '#1f6f6b', '#5a2433', '#b8862f'];
 
 function Roof() {
   const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(HALF_W * 2, FRONT - BACK, 52, 26); g.rotateX(-Math.PI / 2);
+    const g = new THREE.PlaneGeometry(HALF_W * 2, FRONT - BACK, 90, 26); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i) + (FRONT + BACK) / 2;
@@ -25,7 +25,7 @@ function Roof() {
     }
     g.computeVertexNormals(); return g;
   }, []);
-  const map = useMemo(() => F.goatHair([7, 3]), []);
+  const map = useMemo(() => F.goatHair([12, 3]), []);
   return (
     <mesh geometry={geo} castShadow receiveShadow>
       <meshStandardMaterial map={map} side={THREE.DoubleSide} roughness={0.95} />
@@ -95,8 +95,8 @@ function Seating() {
       items.push({ p: [dz ? bx : x, 0.5, dx ? bz : z], s: dx ? [1.3, 0.62, 0.2] : [0.2, 0.62, 1.3], r: dx ? [-0.18, 0, 0] : [0, 0, -0.18 * Math.sign(ry)], c: CUSH[(i + off + 2) % CUSH.length] });
     }
   };
-  row(-4.6, -3.45, 1.37, 0, 8, 0, 0);          // الجدار الخلفي
-  row(5.85, -2.15, 0, 1.37, 5, 1, 1);           // الجدار الأيمن
+  row(-9.6, -3.45, 1.37, 0, 15, 0, 0);          // الجدار الخلفي
+  row(10.85, -2.15, 0, 1.37, 5, 1, 1);           // الجدار الأيمن
   const mats = useMemo(() => CUSH.map((c) => new THREE.MeshStandardMaterial({ color: '#ffffff', map: F.cushion(c), roughness: 0.9 })), []);
   return <>{items.map((it, i) => (
     <RoundedBox key={i} args={it.s} radius={0.07} smoothness={3} position={it.p} rotation={it.r ?? [0, 0, 0]} castShadow receiveShadow material={mats[CUSH.indexOf(it.c)]} />
@@ -105,8 +105,8 @@ function Seating() {
 
 export default function BedouinTent({ position = TENT_POS }) {
   const coals = useRef<THREE.PointLight>(null);
-  const wallMap = useMemo(() => F.goatHair([4, 1]), []);
-  const sadu = useMemo(() => F.sadu([4, 3]), []);
+  const wallMap = useMemo(() => F.goatHair([7, 1]), []);
+  const sadu = useMemo(() => F.sadu([7, 3]), []);
   const sadu2 = useMemo(() => F.sadu([2, 1]), []);
   const woodMap = useMemo(() => F.wood(), []);
   const [px, , pz] = position;
@@ -118,8 +118,8 @@ export default function BedouinTent({ position = TENT_POS }) {
     box(-HALF_W - 0.2, HALF_W + 0.2, BACK - 0.3, BACK + 0.05);    // الخلف
     box(-HALF_W - 0.3, -HALF_W + 0.1, BACK, FRONT);               // اليسار (الشاشة)
     box(HALF_W - 0.1, HALF_W + 0.3, BACK, FRONT);                 // اليمين
-    box(-5.4, 5.6, BACK, -2.85);                                  // مساند الخلف
-    box(5.25, HALF_W, -2.85, 4.0);                                  // مساند اليمين
+    box(-10.4, 10.6, BACK, -2.85);                                  // مساند الخلف
+    box(10.25, HALF_W, -2.85, 4.0);                                  // مساند اليمين
     circ(0, 1.0, 1.0);                                           // موقد القهوة
     box(-4.4, -2.0, 0.5, 1.6);                                    // سفرة التمر
     for (const [x, z] of TENT_POLES) circ(x, z, 0.12);
@@ -139,12 +139,12 @@ export default function BedouinTent({ position = TENT_POS }) {
       {/* ستارة حافة السقف الأمامية */}
       <mesh position={[0, roofY(0, FRONT) - 0.15, FRONT]} castShadow><planeGeometry args={[HALF_W * 2 + 0.1, 0.3]} /><meshStandardMaterial map={wallMap} side={THREE.DoubleSide} roughness={0.95} /></mesh>
       {/* أعمدة */}
-      {[-5, 0, 5].flatMap((x) => [[x, 4.4, 1.9], [x, RIDGE_Z, 3.4]].map(([px2, z, h]) => (
+      {[-10, -5, 0, 5, 10].flatMap((x) => [[x, 4.4, 1.9], [x, RIDGE_Z, 3.4]].map(([px2, z, h]) => (
         <mesh key={`${x}-${z}`} position={[px2, h / 2, z]} castShadow><cylinderGeometry args={[0.07, 0.09, h, 10]} /><meshStandardMaterial color="#4a2d1a" map={woodMap} roughness={0.8} /></mesh>
       )))}
       {/* أرضية وسجاد */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0.2]} receiveShadow><planeGeometry args={[HALF_W * 2 - 0.3, FRONT - BACK - 0.2]} /><meshStandardMaterial map={sadu} roughness={1} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0.6]} receiveShadow><planeGeometry args={[7.5, 3.4]} /><meshStandardMaterial map={sadu2} color="#ffd9b0" roughness={1} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0.6]} receiveShadow><planeGeometry args={[15, 3.4]} /><meshStandardMaterial map={sadu2} color="#ffd9b0" roughness={1} /></mesh>
       <Seating />
       {/* موقد القهوة */}
       <group position={[0, 0, 1.0]}>
@@ -161,7 +161,7 @@ export default function BedouinTent({ position = TENT_POS }) {
         {[-0.7, 0, 0.7].map((x, i) => <group key={x} position={[x, 0.27, 0]}><mesh castShadow><cylinderGeometry args={[0.26, 0.18, 0.1, 18]} /><meshStandardMaterial color={['#f1ead8', '#2f6f6a', '#c9a24a'][i]} roughness={0.35} /></mesh><mesh position={[0, 0.07, 0]}><sphereGeometry args={[0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color={['#4a2a14', '#6a3a1a', '#3a1f10'][i]} roughness={0.6} /></mesh></group>)}
       </group>
       {/* صندوق خشبي نحاسي */}
-      <group position={[-5.3, 0, 3.2]} rotation={[0, 0.2, 0]}>
+      <group position={[-10.3, 0, 3.2]} rotation={[0, 0.2, 0]}>
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow><boxGeometry args={[1.2, 0.6, 0.65]} /><meshStandardMaterial map={woodMap} color="#7a4a28" roughness={0.75} /></mesh>
         <mesh position={[0, 0.62, 0]} castShadow><boxGeometry args={[1.24, 0.07, 0.69]} /><meshStandardMaterial color="#9a6a3a" map={woodMap} roughness={0.7} /></mesh>
         {[-0.55, 0.55].map((x) => <mesh key={x} position={[x, 0.3, 0]}><boxGeometry args={[0.07, 0.62, 0.7]} /><meshStandardMaterial color="#b8862f" metalness={0.9} roughness={0.35} /></mesh>)}
@@ -175,7 +175,7 @@ export default function BedouinTent({ position = TENT_POS }) {
         <Smoke />
       </group>
       {/* فوانيس معلّقة */}
-      <Lantern position={[-3.8, 2.55, 0.3]} /><Lantern position={[3.8, 2.55, 0.3]} /><Lantern position={[0, 2.8, -2.3]} light={false} />
+      <Lantern position={[-3.8, 2.55, 0.3]} /><Lantern position={[3.8, 2.55, 0.3]} /><Lantern position={[-8.6, 2.55, 0.3]} light={false} /><Lantern position={[8.6, 2.55, 0.3]} light={false} /><Lantern position={[0, 2.8, -2.3]} light={false} />
       {/* شاشة العرض على الجدار الأيسر */}
       <group position={[-HALF_W + 0.1, 1.5, -0.5]} rotation={[0, Math.PI / 2, 0]}>
         <mesh position={[0, 0, -0.02]}><boxGeometry args={[4.3, 2.55, 0.08]} /><meshStandardMaterial color="#2a1a10" metalness={0.5} roughness={0.5} /></mesh>

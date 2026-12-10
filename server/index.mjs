@@ -84,8 +84,13 @@ const ZONES = [
   { id: 'duo2', kind: 'private', x: -22, z: 16, h: 1.5, cap: 2 },
   { id: 'group', kind: 'private', x: -24, z: -17, h: 3, cap: 6 },
   { id: 'table', kind: 'near', x: 24, z: 19, h: 1.5, cap: 2 },
+  { id: 'duo3', kind: 'private', x: -22, z: -2, h: 1.5, cap: 2 },
+  { id: 'duo4', kind: 'private', x: 15, z: -6, h: 1.5, cap: 2 },
+  { id: 'duo5', kind: 'private', x: -12, z: 20, h: 1.5, cap: 2 },
+  { id: 'duo6', kind: 'private', x: 12, z: 20.5, h: 1.5, cap: 2 },
+  { id: 'group2', kind: 'private', x: 28, z: -22, h: 3, cap: 6 }, // قروب ثانٍ بلا لوحة رسم (الرسم مربوط بـ group)
 ];
-const zoneCap = (room, z) => (z.id === 'group' ? room.groupCap : z.cap);
+const zoneCap = (room, z) => (z.id.startsWith('group') ? room.groupCap : z.cap);
 function voiceMsg(room) {
   const inn = {}; for (const q of room.players.values()) if (q.zone) inn[q.id] = q.zone;
   const call = room.callAll ? [...room.players.values()].find((q) => q.role === 'owner')?.id ?? '' : ''; // نداء المدير: يلغي الجلسات الخاصة ويُسمع عند الكل
