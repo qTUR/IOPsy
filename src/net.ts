@@ -1,7 +1,7 @@
 // اتصال الخادم: يدخل الغرفة، يزامن الشخصيات والصلاحيات والعارض، ويعيد الاتصال تلقائيًا
 import { onDraw } from './draw';
 import { useChess } from './chess';
-import { useGame, live, IDLE_PROJ, IDLE_VOICE, IDLE_HS, IDLE_RACE, type Remote, type Perm } from './store';
+import { useGame, live, IDLE_PROJ, IDLE_VOICE, IDLE_HS, IDLE_RACE, IDLE_HACK, type Remote, type Perm, type Hack } from './store';
 import type { EmoteName, Look } from './scene/avatarBuilder';
 import { t, ERR_KEY, type Key } from './i18n';
 import { connectMedia, disconnectMedia, forceStop } from './media';
@@ -32,10 +32,20 @@ function applyWelcome(m: any) {
   const mine = players[m.id];
   useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, focus: !!m.focus, rec: !!m.rec, brand: m.brand ?? null, max: m.max ?? 20, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ, voice: m.voice ?? IDLE_VOICE });
   setSkew(m.now);
+  if (m.hack) applyHack(m.hack, true);
   if (m.chess) { const { t: _t, ...st } = m.chess; void _t; useChess.setState(st); }
   useGame.setState({ games: { siga: m.games?.siga ?? null, hs: m.games?.hs ?? IDLE_HS, race: m.games?.race ?? IDLE_RACE } });
   if (m.lk?.token) void connectMedia(m.lk.token);
   emit('welcome', {});
+}
+
+function applyHack(m: any, quiet = false) {
+  const S = useGame.getState(), old = S.hack, { t: _t, now, ...h } = m as Hack & { t: string; now: number }; void _t;
+  useGame.setState({ hack: h, hackSkew: now - Date.now() });
+  if (quiet) return;
+  if (h.ann && h.ann.ts !== old.ann?.ts) S.notify('📣 ' + h.ann.text);
+  else if (h.poll && h.poll.open && h.poll.q !== old.poll?.q) S.notify('🗳 ' + t('hk_new_poll'));
+  else if (S.role !== 'user' || h.kinds[S.myId]) { const tm = h.teams.find((x) => x.help && !old.teams.find((o) => o.id === x.id)?.help); if (tm) S.notify('✋ ' + t('hk_help_req', { n: tm.name }), 'warn'); }
 }
 
 function setPerm(id: string, perm: Perm) {
@@ -73,12 +83,14 @@ function handle(m: any) {
     case 'focus': useGame.setState({ focus: !!m.v }); break;
     case 'rec': useGame.setState({ rec: !!m.v }); break;
     case 'brand': useGame.setState({ brand: m.brand ?? null }); break;
+    case 'hk': applyHack(m); break;
+    case 'tp': myPos.x = m.x; myPos.z = m.z; emit('tp', m); break;
     case 'hand': { const p = S.players[m.id]; if (!p) break; useGame.setState({ players: { ...S.players, [m.id]: { ...p, hand: !!m.v } } }); if (m.v && m.id !== S.myId && S.role !== 'user') S.notify(`✋ ${p.name} ${t('hand_raised')}`); break; }
     case 'draw': onDraw(m); break;
     case 'chess': { const { t: _t, ...st } = m; void _t; useChess.setState(st); break; }
     case 'voice': useGame.setState({ voice: { call: m.call, mode: m.mode, zones: m.zones, in: m.in } }); break;
     case 'chat': {
-      const msg = { id: m.id, name: m.name, text: m.text, ts: m.ts };
+      const msg = { id: m.id, name: m.name, text: m.text, ts: m.ts, team: !!m.team };
       useGame.setState({ chat: [...S.chat.slice(-119), msg], says: { ...S.says, [m.id]: { text: m.text, until: Date.now() + 6500 } } }); break;
     }
     case 'dm': {
@@ -99,7 +111,7 @@ function handle(m: any) {
 function toLobby(msg: string) {
   useGame.setState({ games: { siga: null, hs: IDLE_HS, race: IDLE_RACE } });
   sessionStorage.removeItem(TOKEN_KEY); live.clear(); disconnectMedia();
-  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', focus: false, rec: false, brand: null, token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, conn: { status: 'idle', error: msg || undefined } });
+  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', focus: false, rec: false, brand: null, token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, hack: IDLE_HACK, conn: { status: 'idle', error: msg || undefined } });
 }
 
 function open(first: object): Promise<void> {
@@ -134,13 +146,13 @@ function scheduleResume(attempt: number) {
 }
 
 const fromError = (e: unknown) => useGame.setState({ conn: { status: 'idle', error: (e as Error).message } });
-export async function startAsAdmin(password: string, name: string, look: Look) {
+export async function startAsAdmin(password: string, name: string, look: Look, kind: 'meet' | 'hack' = 'meet') {
   useGame.setState({ conn: { status: 'connecting' } });
-  try { await open({ t: 'admin_start', password, name, look }); } catch (e) { fromError(e); }
+  try { await open({ t: 'admin_start', password, name, look, kind }); } catch (e) { fromError(e); }
 }
-export async function joinRoom(code: string, name: string, look: Look) {
+export async function joinRoom(code: string, name: string, look: Look, team = '') {
   useGame.setState({ conn: { status: 'connecting' } });
-  try { await open({ t: 'join', code, name, look }); } catch (e) { fromError(e); }
+  try { await open({ t: 'join', code, name, look, team }); } catch (e) { fromError(e); }
 }
 export function leave() { intentionalClose = true; try { ws?.send(JSON.stringify({ t: 'leave' })); } catch { /* */ } ws?.close(); toLobby(''); }
 
@@ -151,7 +163,8 @@ export const sendMove = (x: number, z: number, ry: number, mv: boolean, sit: boo
 export const sendHand = (v: boolean, id?: string) => send({ t: 'hand', v, id });
 export const sendChess = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'chess', a, ...extra });
 export const sendDraw = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'draw', a, ...extra });
-export const sendChat = (text: string) => send({ t: 'chat', text });
+export const sendChat = (text: string, team = false) => send({ t: 'chat', text, team: team ? 1 : 0 });
+export const hk = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'hk', a, ...extra });
 export const sendDm = (to: string, text: string) => send({ t: 'dm', to, text });
 export const sendEmote = (n: EmoteName) => send({ t: 'emote', n });
 export const act = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'act', a, ...extra });

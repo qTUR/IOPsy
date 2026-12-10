@@ -31,3 +31,10 @@ export async function setBrand(b: { name: string; color: string; logo: string })
   const r = await fetch(`${API}/api/brand`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': useGame.getState().token }, body: JSON.stringify(b) });
   if (!r.ok) throw fail((await r.json().catch(() => ({}))).error ?? '');
 }
+
+/** الهاكاثون: استيراد «الاسم، الفريق» وتنزيل تقارير CSV */
+export async function importRoster(text: string): Promise<number> {
+  const r = await fetch(`${API}/api/hack/roster`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': useGame.getState().token }, body: JSON.stringify({ text }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw fail(j.error ?? ''); return j.n;
+}
+export const exportUrl = (kind: string) => `${API}/api/hack/export?kind=${kind}&k=${encodeURIComponent(useGame.getState().token)}`;

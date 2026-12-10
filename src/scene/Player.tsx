@@ -92,9 +92,10 @@ export default function Player() {
   useEffect(() => {
     const onEmote = (e: Event) => { const d = (e as CustomEvent).detail as { id: string; n: EmoteName }; if (d.id === myId) { avatar.current?.setSit(false); avatar.current?.emote(d.n); } };
     const onSit = () => avatar.current?.setSit(!avatar.current.sitting);
-    bus.addEventListener('emote', onEmote); bus.addEventListener('sit', onSit);
+    const onTp = (e: Event) => { const d = (e as CustomEvent).detail as { x: number; z: number }; avatar.current?.setSit(false); player.pos.set(d.x, 0, d.z); }; // نقل من الخادم (مساحة الفريق/المنصة)
+    bus.addEventListener('emote', onEmote); bus.addEventListener('sit', onSit); bus.addEventListener('tp', onTp);
     const sp = live.get(myId); if (sp) player.pos.set(sp.x, 0, sp.z);
-    return () => { bus.removeEventListener('emote', onEmote); bus.removeEventListener('sit', onSit); };
+    return () => { bus.removeEventListener('emote', onEmote); bus.removeEventListener('sit', onSit); bus.removeEventListener('tp', onTp); };
   }, [myId]);
 
   useFrame((_, dt) => {

@@ -1,6 +1,6 @@
 import { useGame, type Perm } from '../store';
 import { useState } from 'react';
-import { act } from '../net';
+import { act, hk } from '../net';
 import { setBrand } from '../api';
 import { inviteIcs, startRecording, stopRecording } from '../record';
 import { useT, type Key } from '../i18n';
@@ -21,6 +21,7 @@ export default function Manage() {
   const invite = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inviteIcs(new Date(when), `${location.origin}/?code=${roomCode}`, bn || 'IOPsy')], { type: 'text/calendar' })); a.download = 'IOPsy.ics'; a.click(); };
   const pickLogo = (f?: File) => { if (!f) return; const i = new Image(); i.onload = () => { const k = Math.min(1, 256 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height); setLogo(c.toDataURL('image/png')); URL.revokeObjectURL(i.src); }; i.src = URL.createObjectURL(f); };
   const saveBrand = (clear = false) => { if (clear) { setBn(''); setLogo(''); } setBrand(clear ? { name: '', color: bc, logo: '' } : { name: bn, color: bc, logo }).then(() => notify(t('brand_saved'))).catch((e) => notify((e as Error).message, 'warn')); };
+  const hackOn = useGame((s) => s.hack.on);
   const gcap = voice.zones.find((z) => z.id === 'group')?.cap ?? 6;
   const targets = Object.values(players).filter((p) => p.id !== myId && (role === 'owner' ? p.role !== 'owner' : p.role === 'user'));
   return (
@@ -38,6 +39,9 @@ export default function Manage() {
           ))}
         </div>
         {role === 'owner' && <div className="mg-sec">
+          <div className="sw-row"><span><Icon n="flag" size={18} />{t('session_type')}</span>
+            <div className="seg sm">{[false, true].map((v) => <button key={String(v)} className={hackOn === v ? 'sel' : ''} aria-pressed={hackOn === v} onClick={() => hk('mode', { v })}>{t(v ? 'mode_hack' : 'mode_meet')}</button>)}</div>
+          </div>
           <div className="sw-row"><span><Icon n="unlock" size={18} />{t('call_all')}</span>
             <div className="seg sm call">{[false, true].map((v) => <button key={String(v)} className={!!voice.call === v ? 'sel' : ''} aria-pressed={!!voice.call === v} onClick={() => act('callall', { v })}>{t(v ? 'call_on' : 'call_off')}</button>)}</div>
           </div>

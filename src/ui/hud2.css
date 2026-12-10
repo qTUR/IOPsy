@@ -147,3 +147,20 @@
 .mg-color { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-m); background: none; cursor: pointer; }
 .mg-hint { color: var(--text-2); font-size: 12px; line-height: 1.5; } .mg-row2 { display: flex; gap: 8px; } .mg-row2 > * { flex: 1; }
 .brandsec { display: flex; flex-direction: column; gap: 8px; } .filebtn { cursor: pointer; } .bigbtn.gold, .bigbtn.recbtn.on { background: var(--gold); color: var(--on-gold); border-color: var(--gold); } .bigbtn:disabled { opacity: .45; cursor: default; }
+
+/* ===== لوحة الهاكاثون ===== */
+.hk-tabs { margin: 0 14px; flex-wrap: wrap; } .hk-tabs button { flex: 1 1 auto; }
+.hk-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-m); background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.hk-card.mine { border-color: var(--gold); } .hk-card > b { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.hk-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; } .hk-h > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-h a, .hk-meta a { color: var(--gold2); font-size: 13px; font-weight: 700; }
+.hk-team { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .05); } .hk-team.me { outline: 1px solid var(--gold); }
+.hk-meta { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; font-size: 13px; color: var(--text-2); } .hk-meta i { font-style: normal; } .hk-meta .pts { color: var(--gold2); font-weight: 700; }
+.hk-acts { display: flex; flex-wrap: wrap; gap: 6px; } .hk-acts .pill, .hk-user .pill, .hk-h .pill { min-width: 0; text-decoration: none; color: var(--text); }
+.hk-ta { min-height: 76px; resize: vertical; line-height: 1.6; } .mg-in.wide { width: 100%; box-sizing: border-box; }
+.hk-ann { margin: 0; font-size: 15px; line-height: 1.6; } .hk-clock { color: var(--gold2); font-size: 16px; } .sw-row.cur > span { color: var(--gold2); }
+.hk-opt { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 12px; border-radius: var(--r-m); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: 700 14px var(--font); cursor: pointer; overflow: hidden; text-align: start; }
+.hk-opt > i { position: absolute; inset-block: 0; inset-inline-start: 0; background: rgba(227, 180, 90, .22); transition: inline-size .3s; } .hk-opt > span, .hk-opt > b { position: relative; } .hk-opt.sel { border-color: var(--gold); } .hk-opt:disabled { cursor: default; }
+.hk-crit { display: flex; flex-wrap: wrap; gap: 6px; } .hk-range { display: inline-flex; align-items: center; gap: 8px; } .hk-range input { inline-size: 130px; accent-color: var(--gold); } .hk-range b { inline-size: 22px; text-align: center; }
+.hk-user { flex-wrap: wrap; } .hk-user .mg-btns { flex-wrap: wrap; } .hk-user select.mg-in { max-inline-size: 120px; }
+.tag .tm { display: block; font-size: 11px; font-weight: 600; opacity: .85; line-height: 1.2; } .tag .badge.k { background: #1f6f6b; color: #fff; }

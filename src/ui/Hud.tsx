@@ -14,6 +14,7 @@ import Tiles from './Tiles';
 import GameHud from './GameHud';
 import { canShareScreen } from '../input';
 import Icon, { type IconName } from './Icon';
+import { clock, useNow } from './hackTime';
 
 // اللوحات الثقيلة تُحمَّل عند الحاجة
 const Games = lazy(() => import('./Games'));
@@ -22,6 +23,7 @@ const ProjectorPanel = lazy(() => import('./ProjectorPanel'));
 const ProjectorOverlay = lazy(() => import('./ProjectorOverlay'));
 const Manage = lazy(() => import('./Manage'));
 const CamPreview = lazy(() => import('./CamPreview'));
+const Hack = lazy(() => import('./Hack'));
 
 function RoomBar() {
   const t = useT();
@@ -77,9 +79,10 @@ function Toolbar() {
   const unread = useGame((s) => s.chat.length);
   const [seen, setSeen] = useState(0);
   const [more, setMore] = useState(false); // ورقة «المزيد» على الجوال
+  const hackOn = useGame((s) => s.hack.on); // المدير حدّد الجلسة هاكاثونًا
   useEffect(() => { if (panel === 'chat') setSeen(unread); }, [panel, unread]);
-  const open = (p: 'people' | 'chat' | 'proj' | 'games' | 'manage' | 'settings') => { setMore(false); togglePanel(p); };
-  const inMore = panel === 'proj' || panel === 'games' || panel === 'manage' || panel === 'settings';
+  const open = (p: 'people' | 'chat' | 'proj' | 'games' | 'manage' | 'settings' | 'hack') => { setMore(false); togglePanel(p); };
+  const inMore = panel === 'proj' || panel === 'games' || panel === 'manage' || panel === 'settings' || panel === 'hack';
   return (
     <>
       {more && <div className="tb-scrim" onClick={() => setMore(false)} />}
@@ -95,6 +98,7 @@ function Toolbar() {
         <div className="tb-sheet">
           <B ic="projector" title={t('tb_projector')} on={panel === 'proj' || proj.mode !== 'idle'} onClick={() => { setMore(false); if (proj.mode !== 'idle' && panel === 'proj') setProjFull(true); else togglePanel('proj'); }} />
           <B ic="games" title={t('tb_games')} on={panel === 'games'} onClick={() => open('games')} />
+          {hackOn && <B ic="flag" title={t('hk_title')} on={panel === 'hack'} onClick={() => open('hack')} />}
           {staff && <B ic="shield" title={t('tb_manage')} on={panel === 'manage'} onClick={() => open('manage')} />}
           <B ic={settings.ambient ? 'sound-on' : 'sound-off'} title={t('tb_ambient')} on={settings.ambient} onClick={() => { const v = !settings.ambient; setSettings({ ambient: v }); setAmbientEnabled(v); }} />
           <B ic="settings" title={t('tb_settings')} on={panel === 'settings'} onClick={() => open('settings')} />
@@ -104,6 +108,15 @@ function Toolbar() {
       </div>
     </>
   );
+}
+
+/** المرحلة الحالية وعدّادها */
+function PhaseChip() {
+  const t = useT();
+  const title = useGame((s) => s.hack.phases[s.hack.cur]?.title), endsAt = useGame((s) => s.hack.endsAt), skew = useGame((s) => s.hackSkew);
+  const left = endsAt - (useNow(!!title) + skew);
+  if (!title) return null;
+  return <div className={'voicechip' + (left <= 0 ? ' rec' : '')}><Icon n="flag" size={15} />{title} · <b dir="ltr">{left > 0 ? clock(left) : t('hk_time_up')}</b></div>;
 }
 
 function RecChip() { const t = useT(); return useGame((s) => s.rec) ? <div className="voicechip rec">● {t('rec_on')}</div> : null; }
@@ -122,6 +135,7 @@ export default function Hud() {
   const { conn } = useGame();
   const { panel, projFull, camPreview } = useUI();
   const focus = useGame((s) => s.focus);
+  const hackOn = useGame((s) => s.hack.on);
   return (
     <div className="hud">
       <RoomBar />
@@ -132,6 +146,7 @@ export default function Hud() {
         <Toast />
         <VoiceChip />
         <RecChip />
+        <PhaseChip />
         <GameHud />
         <Suspense fallback={null}><RaceHud /></Suspense>
         <Tiles />
@@ -146,6 +161,7 @@ export default function Hud() {
           {panel === 'manage' && <Manage />}
           {panel === 'settings' && <Settings />}
           {panel === 'games' && <Games />}
+          {panel === 'hack' && hackOn && <Hack />}
         </Suspense>
       </div>
       <Toolbar />

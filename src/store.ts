@@ -5,10 +5,14 @@ export type Role = 'owner' | 'mod' | 'user';
 export type Perm = { mic: boolean; cam: boolean; screen: boolean };
 export interface Remote { id: string; name: string; look: Look; role: Role; on: boolean; perm: Perm; hand?: boolean }
 export interface Brand { name: string; color: string; logo: string }
-export interface Zone { id: string; kind: 'private' | 'near' | 'stage'; x: number; z: number; h: number; cap: number }
+export interface Zone { id: string; kind: 'private' | 'near' | 'stage'; x: number; z: number; h: number; cap: number; team?: number; label?: string }
 export interface Voice { call?: string; mode: 'global' | 'near'; zones: Zone[]; in: Record<string, string> }
 export const IDLE_VOICE: Voice = { mode: 'global', zones: [], in: {} };
-export interface ChatMsg { id: string; name: string; text: string; ts: number; dm?: { to: string; toName: string } }
+export interface ChatMsg { id: string; name: string; text: string; ts: number; dm?: { to: string; toName: string }; team?: boolean }
+export interface HackTeam { id: number; name: string; x: number; z: number; members: string[]; sub: { title: string; url: string; by: string; ts: number } | null; points: number; help: number; code: string; note: string }
+/** وضع الهاكاثون: لقطة يرسلها الخادم لكل مشارك بحسب صلاحياته */
+export interface Hack { on: boolean; maxSize: number; open: boolean; kinds: Record<string, string>; myTeam: number; teams: HackTeam[]; phases: { title: string; mins: number }[]; cur: number; endsAt: number; ann: { text: string; ts: number } | null; poll: { q: string; opts: string[]; open: boolean; counts: number[]; mine: number } | null; criteria: { name: string; w: number }[]; published: boolean; results: { team: number; name: string; judges: number; score: number }[] | null; myScores: Record<number, number[]> | null }
+export const IDLE_HACK: Hack = { on: false, maxSize: 6, open: false, kinds: {}, myTeam: 0, teams: [], phases: [], cur: -1, endsAt: 0, ann: null, poll: null, criteria: [], published: false, results: null, myScores: null };
 export interface Proj {
   mode: 'idle' | 'pdf' | 'screen' | 'video';
   pdf: { id: string; url: string; name: string; pages: number } | null;
@@ -76,6 +80,8 @@ interface State {
   gperm: Perm;
   proj: Proj;
   voice: Voice;
+  hack: Hack;
+  hackSkew: number; // ساعة الخادم − ساعتي (للعدّاد)
   media: { mic: boolean; cam: boolean; screen: boolean; speaking: Record<string, boolean>; micOn: Record<string, boolean>; v: number; error?: string; state: 'off' | 'connecting' | 'on' };
   toast: { text: string; until: number; kind: 'info' | 'warn' } | null;
   games: { siga: SigaState | null; hs: HsState; race: RaceState };
@@ -90,7 +96,7 @@ interface State {
 export const useGame = create<State>((set) => ({
   phase: 'join', mode: 'user', name: '', look: DEFAULT_LOOK, settings: loadSettings(),
   conn: { status: 'idle' }, myId: '', role: 'user', roomCode: '', locked: false, focus: false, rec: false, brand: null, max: 20, token: '', players: {}, chat: [], says: {},
-  perm: { mic: true, cam: true, screen: false }, gperm: { mic: true, cam: true, screen: true }, proj: IDLE_PROJ, voice: IDLE_VOICE,
+  perm: { mic: true, cam: true, screen: false }, gperm: { mic: true, cam: true, screen: true }, proj: IDLE_PROJ, voice: IDLE_VOICE, hack: IDLE_HACK, hackSkew: 0,
   media: { mic: false, cam: false, screen: false, speaking: {}, micOn: {}, v: 0, state: 'off' },
   toast: null,
   games: { siga: null, hs: IDLE_HS, race: IDLE_RACE },

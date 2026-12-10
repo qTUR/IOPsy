@@ -38,7 +38,7 @@ function ZoneSpot({ z }: { z: Zone }) {
     if (!table) return; const c = { x: z.x, z: z.z, r: 0.55 }; colliders.circles.push(c);
     return () => { const i = colliders.circles.indexOf(c); if (i >= 0) colliders.circles.splice(i, 1); };
   }, [table, z.x, z.z]);
-  const grp = z.id.startsWith('group'), seats = grp ? 8 : z.kind === 'stage' ? 0 : 2, ring = grp ? z.h - 0.75 : 0.95;
+  const grp = z.id.startsWith('group') || !!z.team, seats = z.team ? 6 : grp ? 8 : z.kind === 'stage' ? 0 : 2, ring = grp ? z.h - 0.75 : 0.95;
   const p = z.h - 0.08;
   return (
     <group position={[z.x, 0, z.z]}>
@@ -60,8 +60,8 @@ function ZoneSpot({ z }: { z: Zone }) {
       {near && (
         <Html position={[0, 2.75, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
           <div className={'board-label vz' + (mine ? ' in' : '')}>
-            <b>{t(NAME[z.id] ?? 'vz_duo')} <i>{n}/{z.cap}</i></b>
-            <small>{n >= z.cap && !mine ? t('vz_full') : t(z.kind === 'near' ? 'vz_near' : z.kind === 'stage' ? 'vz_stage_hint' : 'vz_private')}</small>
+            <b>{z.label ?? t(NAME[z.id] ?? 'vz_duo')} <i>{n}/{z.cap}</i></b>
+            <small>{n >= z.cap && !mine ? t('vz_full') : t(z.team ? 'vz_team' : z.kind === 'near' ? 'vz_near' : z.kind === 'stage' ? 'vz_stage_hint' : 'vz_private')}</small>
           </div>
         </Html>
       )}

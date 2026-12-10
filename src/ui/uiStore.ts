@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { isTouchDevice } from '../input';
 
-type PanelName = null | 'people' | 'chat' | 'proj' | 'manage' | 'settings' | 'games';
+type PanelName = null | 'people' | 'chat' | 'proj' | 'manage' | 'settings' | 'games' | 'hack';
 interface UI {
   panel: PanelName;
   projFull: boolean;

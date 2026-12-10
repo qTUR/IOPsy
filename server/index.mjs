@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { startLiveKit, livekitRunning, makeToken, updatePerms, muteSource, kickFromLK, closeLKRoom, proxyHttp, proxyUpgrade } from './livekit.mjs';
 import { Chess } from 'chess.js';
 import { newGames, snapshot as gamesSnapshot, handleSiga, handleHs, handleRace, playerGone, stopTimers, movementLocked } from './games.mjs';
+import { newHack, handleHack, snapshot as hackSnap, teamZones, mayEnter, onJoin as hackJoin, onLeave as hackLeave, importRoster, exportCsv } from './hack.mjs';
 import { handleUpload, fetchPdfFromLink, serveFile, dropRoomFiles, fileExists } from './files.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -101,14 +102,17 @@ const ZONES = [
   { id: 'group2', kind: 'private', x: 28, z: -22, h: 3, cap: 6 }, // قروب ثانٍ بلا لوحة رسم (الرسم مربوط بـ group)
 ];
 const zoneCap = (room, z) => (z.id.startsWith('group') ? room.groupCap : z.cap);
+const allZones = (room) => [...ZONES, ...teamZones(room)];
+const hackSync = (room) => { for (const q of room.players.values()) if (!q.gone) send(q.ws, hackSnap(room, q)); };
+const hackIo = (room) => ({ send, toRoom, sync: () => { for (const q of room.players.values()) updateZone(room, q); toRoom(room, voiceMsg(room)); hackSync(room); }, tp: (q, x, z) => { q.x = x; q.z = z; q.dirty = true; updateZone(room, q); send(q.ws, { t: 'tp', x, z }); } });
 function voiceMsg(room) {
   const inn = {}; for (const q of room.players.values()) if (q.zone) inn[q.id] = q.zone;
   const call = room.callAll ? [...room.players.values()].find((q) => q.role === 'owner')?.id ?? '' : ''; // نداء المدير: يلغي الجلسات الخاصة ويُسمع عند الكل
-  return { t: 'voice', call, mode: room.voiceMode, zones: ZONES.map((z) => ({ ...z, cap: zoneCap(room, z) })), in: inn };
+  return { t: 'voice', call, mode: room.voiceMode, zones: allZones(room).map((z) => ({ ...z, cap: zoneCap(room, z) })), in: inn };
 }
 function updateZone(room, p) {
-  const z = ZONES.find((z) => Math.abs(p.x - z.x) <= z.h && Math.abs(p.z - z.z) <= z.h);
-  let id = z ? z.id : null;
+  const z = allZones(room).find((z) => Math.abs(p.x - z.x) <= z.h && Math.abs(p.z - z.z) <= z.h);
+  let id = z && mayEnter(room, p, z) ? z.id : null;
   if (id && p.zone !== id) { let n = 0; for (const q of room.players.values()) if (q.zone === id) n++; if (n >= zoneCap(room, z)) id = null; } // ممتلئة: يبقى خارجها
   if (id !== (p.zone ?? null)) {
     p.zone = id; toRoom(room, voiceMsg(room)); chessSeats(room);
@@ -198,6 +202,7 @@ function projStop(room) { if (room.focus) { room.focus = false; toRoom(room, { t
 function removePlayer(room, p, reason) {
   room.players.delete(p.id); byToken.delete(p.token); chessSeats(room);
   playerGone(room, p.id, (m) => toRoom(room, m));
+  hackLeave(room, p, reason); hackSync(room);
   toRoom(room, { t: 'left', id: p.id, reason });
   if (room.proj.mode === 'screen' && room.proj.screenBy === p.id) projStop(room);
   void kickFromLK(room.code, p.id);
@@ -209,7 +214,7 @@ function endRoom(room, why = 'ended') {
 }
 async function welcome(room, p) {
   const lk = livekitRunning() ? { token: await makeToken(room.code, p, effPerm(room, p)) } : null;
-  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, focus: !!room.focus, rec: !!room.rec, brand: room.brand ?? null, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
+  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, focus: !!room.focus, rec: !!room.rec, brand: room.brand ?? null, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), hack: hackSnap(room, p), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
 }
 
 // ---------- HTTP ----------
@@ -246,6 +251,18 @@ const server = http.createServer(async (req, res) => {
       const logo = typeof b.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo) ? b.logo : '';
       room.brand = name ? { name, color, logo } : null; toRoom(room, { t: 'brand', brand: room.brand }); return json(res, 200, { ok: true });
     } catch (e) { return json(res, 400, { error: e.message || 'failed' }); }
+  }
+  if (url === '/api/hack/roster' && req.method === 'POST') { // استيراد «الاسم، الفريق»
+    const owner = ownerFromReq(req); if (!owner) return json(res, 403, { error: 'forbidden' });
+    if (!hit('ros:' + owner.id, 10, 60_000)) return json(res, 429, { error: 'rate' });
+    try { const b = await readJson(req, 200_000), room = rooms.get(owner.room); const n = importRoster(room, b.text); hackIo(room).sync(); return json(res, 200, { n }); }
+    catch (e) { return json(res, 400, { error: e.message || 'failed' }); }
+  }
+  if (url === '/api/hack/export') { // تقارير CSV للمدير والمشرفين
+    const q = new URL(req.url, 'http://x').searchParams, p = byToken.get(String(q.get('k') || '')), room = p && rooms.get(p.room);
+    const out = room && isStaff(p) ? exportCsv(room, q.get('kind')) : null;
+    if (!out) { res.writeHead(403); return res.end(); }
+    res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="iopsy-${q.get('kind')}-${room.code}.csv"`, 'cache-control': 'no-store' }); return res.end(out);
   }
   if (url === '/api/pdf-link' && req.method === 'POST') {
     const owner = ownerFromReq(req); if (!owner) return json(res, 403, { error: 'forbidden' });
@@ -317,7 +334,7 @@ server.on('upgrade', (req, socket, head) => {
   else socket.destroy();
 });
 const ipOf = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim();
-const newRoom = (code) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, draw: { strokes: [], by: null }, chess: { game: new Chess(), w: null, b: null, last: null }, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames() });
+const newRoom = (code, hack = false) => ({ code, locked: false, voiceMode: 'global', groupCap: 6, draw: { strokes: [], by: null }, chess: { game: new Chess(), w: null, b: null, last: null }, players: new Map(), created: Date.now(), ownerTimer: null, gperm: { mic: true, cam: true, screen: true }, gBy: {}, proj: { mode: 'idle', pdf: null, page: 1, screenBy: null, video: null }, games: newGames(), hack: newHack(hack) });
 
 /** هل يحق للمنفّذ تعديل صلاحيات الهدف؟ المشرف: على المشاركين فقط، ولا يتجاوز قيود المدير */
 const canTouch = (actor, target) => actor.role === 'owner' ? target.role !== 'owner' : actor.role === 'mod' && target.role === 'user';
@@ -436,8 +453,8 @@ wss.on('connection', (ws, req) => {
         const fb = buckets.get('admfail:' + ip);
         if (fb && fb.n >= 6 && fb.reset > Date.now()) return send(ws, { t: 'err', c: 'rate' });
         if (!checkPassword(m.password)) { hit('admfail:' + ip, 6, 10 * 60_000); return send(ws, { t: 'err', c: 'bad_password' }); }
-        const code = newCode(); const room = newRoom(code); rooms.set(code, room);
-        const me = addPlayer(room, ws, m.name || 'المدير', m.look, 'owner');
+        const code = newCode(); const room = newRoom(code, m.kind === 'hack'); rooms.set(code, room);
+        const me = addPlayer(room, ws, m.name || 'المدير', m.look, 'owner'); hackJoin(room, me);
         return send(ws, await welcome(room, me));
       }
       if (m.t === 'join') {
@@ -448,8 +465,11 @@ wss.on('connection', (ws, req) => {
         if (room.locked) return send(ws, { t: 'err', c: 'locked' });
         if (room.players.size >= MAX_PLAYERS) return send(ws, { t: 'err', c: 'full' });
         const me = addPlayer(room, ws, m.name, m.look, 'user');
+        const sp = hackJoin(room, me, m.team); if (sp) { me.x = sp.x; me.z = sp.z; } // يظهر عند مساحة فريقه
         send(ws, await welcome(room, me));
-        return toRoom(room, { t: 'joined', p: pub(me) }, me.id);
+        toRoom(room, { t: 'joined', p: pub(me) }, me.id);
+        if (me.team) { toRoom(room, voiceMsg(room)); hackSync(room); }
+        return;
       }
       if (m.t === 'resume') {
         if (!hit('res:' + ip, 20, 60_000)) return send(ws, { t: 'err', c: 'rate' });
@@ -474,6 +494,7 @@ wss.on('connection', (ws, req) => {
       case 'chat': {
         const now = Date.now(); if (now - p.lastChat < 500) return; p.lastChat = now;
         const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300); if (!text) return;
+        if (m.team && p.team) { const s = JSON.stringify({ t: 'chat', id: p.id, name: p.name, text, ts: now, team: 1 }); for (const q of room.players.values()) if (q.team === p.team && !q.gone && q.ws?.readyState === 1) q.ws.send(s); return; } // شات الفريق: لأعضائه فقط
         return toRoom(room, { t: 'chat', id: p.id, name: p.name, text, ts: now });
       }
       case 'dm': { // رسالة خاصة: لا يقرؤها المدير ولا غيره
@@ -498,6 +519,7 @@ wss.on('connection', (ws, req) => {
         if (!tg || (tg !== p && (!isStaff(p) || m.v)) || !hit('hd:' + p.id, 10, 5000)) return;
         tg.hand = !!m.v; return toRoom(room, { t: 'hand', id: tg.id, v: tg.hand });
       }
+      case 'hk': if (!hit('hk:' + p.id, 30, 5000)) return; return handleHack(room, p, m, hackIo(room));
       case 'draw': return handleDraw(room, p, m);
       case 'chess': return handleChess(room, p, m);
       case 'act': return handleAct(room, p, m);

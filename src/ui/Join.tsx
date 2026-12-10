@@ -19,14 +19,14 @@ const SAVE = 'iopsy.profile';
 export default function Join() {
   const t = useT(); const o = useOpt();
   const { name, look, mode, conn, settings, setName, setLook, setMode, setSettings } = useGame();
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
+  const [code, setCode] = useState(''), [team, setTeam] = useState(''); // كود الفريق يأتي من رابط الدعوة
+  const [password, setPassword] = useState(''), [kind, setKind] = useState<'meet' | 'hack'>('meet');
   const f = look.g === 'f';
   const busy = conn.status === 'connecting';
 
   useEffect(() => {
     try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s) { if (s.name) setName(s.name); if (s.look) setLook({ ...s.look }); } } catch { /* */ }
-    const q = new URLSearchParams(location.search).get('code'); if (q) setCode(q.toUpperCase().slice(0, 8));
+    const q = new URLSearchParams(location.search).get('code'); if (q) setCode(q.toUpperCase().slice(0, 8)); setTeam((new URLSearchParams(location.search).get('team') || '').toUpperCase().slice(0, 4));
   }, [setName, setLook]);
 
   const canGo = !!name.trim() && !busy && (mode === 'admin' ? password.length > 0 : code.trim().length >= 4);
@@ -34,7 +34,7 @@ export default function Join() {
     if (!canGo) return;
     try { localStorage.setItem(SAVE, JSON.stringify({ name, look })); } catch { /* */ }
     startAudio(); setAmbientEnabled(useGame.getState().settings.ambient);
-    if (mode === 'admin') void startAsAdmin(password, name.trim(), look); else void joinRoom(code, name.trim(), look);
+    if (mode === 'admin') void startAsAdmin(password, name.trim(), look, kind); else void joinRoom(code, name.trim(), look, team);
   };
   const other = settings.lang === 'ar' ? 'en' : 'ar';
 
@@ -63,6 +63,8 @@ export default function Join() {
           <>
             <label>{t('admin_password')}</label>
             <input type="password" value={password} dir="ltr" onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            <label>{t('session_type')}</label>
+            <div className="seg">{(['meet', 'hack'] as const).map((k) => <button key={k} className={kind === k ? 'sel' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{t(k === 'hack' ? 'mode_hack' : 'mode_meet')}</button>)}</div>
           </>
         )}
         {conn.error && <div className="err">{conn.error}</div>}
