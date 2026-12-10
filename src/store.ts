@@ -3,7 +3,8 @@ import { DEFAULT_LOOK, DEFAULT_LOOK_F, Look } from './scene/avatarBuilder';
 
 export type Role = 'owner' | 'mod' | 'user';
 export type Perm = { mic: boolean; cam: boolean; screen: boolean };
-export interface Remote { id: string; name: string; look: Look; role: Role; on: boolean; perm: Perm }
+export interface Remote { id: string; name: string; look: Look; role: Role; on: boolean; perm: Perm; hand?: boolean }
+export interface Brand { name: string; color: string; logo: string }
 export interface Zone { id: string; kind: 'private' | 'near'; x: number; z: number; h: number; cap: number }
 export interface Voice { call?: string; mode: 'global' | 'near'; zones: Zone[]; in: Record<string, string> }
 export const IDLE_VOICE: Voice = { mode: 'global', zones: [], in: {} };
@@ -64,6 +65,9 @@ interface State {
   roomCode: string;
   locked: boolean;
   focus: boolean; // وضع التركيز: الحركة متوقفة والعارض بملء الشاشة
+  rec: boolean;   // المدير يسجّل الجلسة
+  brand: Brand | null;
+  max: number;
   token: string;
   players: Record<string, Remote>;
   chat: ChatMsg[];
@@ -85,7 +89,7 @@ interface State {
 }
 export const useGame = create<State>((set) => ({
   phase: 'join', mode: 'user', name: '', look: DEFAULT_LOOK, settings: loadSettings(),
-  conn: { status: 'idle' }, myId: '', role: 'user', roomCode: '', locked: false, focus: false, token: '', players: {}, chat: [], says: {},
+  conn: { status: 'idle' }, myId: '', role: 'user', roomCode: '', locked: false, focus: false, rec: false, brand: null, max: 20, token: '', players: {}, chat: [], says: {},
   perm: { mic: true, cam: true, screen: false }, gperm: { mic: true, cam: true, screen: true }, proj: IDLE_PROJ, voice: IDLE_VOICE,
   media: { mic: false, cam: false, screen: false, speaking: {}, micOn: {}, v: 0, state: 'off' },
   toast: null,

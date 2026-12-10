@@ -9,6 +9,7 @@ export default function Tag({ id, name, role, away, hidden }: { id: string; name
   const t = useT();
   const say = useGame((s) => s.says[id]);
   const speaking = useGame((s) => !!s.media.speaking[id]);
+  const hand = useGame((s) => !!s.players[id]?.hand);
   const micOff = useGame((s) => s.media.state === 'on' && s.media.micOn[id] === false);
   const [, tick] = useState(0);
   useEffect(() => { if (!say) return; const t = setTimeout(() => tick((n) => n + 1), Math.max(50, say.until - Date.now())); return () => clearTimeout(t); }, [say]);
@@ -20,7 +21,7 @@ export default function Tag({ id, name, role, away, hidden }: { id: string; name
       {showSay && <div className="bubble">{say.text}</div>}
       <div className={'tag' + (away ? ' away' : '') + (role !== 'user' ? ' r-' + role : '') + (speaking ? ' speaking' : '')}>
         {role !== 'user' && <span className="badge">{t(role === 'owner' ? 'role_owner' : 'role_mod')}</span>}
-        {hsSeeker && <span className="hs-badge">🔍</span>}{hsFound && <span className="hs-badge">✓</span>}{speaking ? <span className="mic-on">🎤</span> : micOff ? <span className="mic-off">🔇</span> : null}{name}{away ? ` (${t('offline')})` : ''}
+        {hand && <span className="hs-badge">✋</span>}{hsSeeker && <span className="hs-badge">🔍</span>}{hsFound && <span className="hs-badge">✓</span>}{speaking ? <span className="mic-on">🎤</span> : micOff ? <span className="mic-off">🔇</span> : null}{name}{away ? ` (${t('offline')})` : ''}
       </div>
     </Html>
   );

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useGame } from '../store';
-import { adminAct, leave } from '../net';
+import { adminAct, leave, sendHand } from '../net';
 import { toggleCam, toggleMic, toggleScreen } from '../media';
 import { useT } from '../i18n';
 import { useUI } from './uiStore';
@@ -25,7 +25,7 @@ const CamPreview = lazy(() => import('./CamPreview'));
 
 function RoomBar() {
   const t = useT();
-  const { roomCode, role, locked, players } = useGame();
+  const { roomCode, role, locked, players, max, brand } = useGame();
   const [copied, setCopied] = useState(false);
   const count = Object.keys(players).length;
   const owner = role === 'owner';
@@ -37,9 +37,10 @@ function RoomBar() {
   const endLabel = owner ? t('tb_end') : t('tb_leave');
   return (
     <div className="roombar">
+      {brand && <div className="rb-brand" style={{ color: brand.color }}>{brand.name}</div>}
       <div className="rb-code"><small>{t('code_label')}</small><b dir="ltr">{roomCode}</b></div>
       <button className={'rb-btn' + (copied ? ' ok' : '')} onClick={copy} title={copyLabel} aria-label={copyLabel}><Icon n={copied ? 'check' : 'link'} size={18} /><span>{copyLabel}</span></button>
-      <div className="rb-count"><Icon n="people" size={18} /><span>{count}<small>/20</small></span></div>
+      <div className="rb-count"><Icon n="people" size={18} /><span>{count}<small>/{max}</small></span></div>
       {locked && <div className="rb-lock" title={t('locked_badge')}><Icon n="lock" size={15} /><span>{t('locked_badge')}</span></div>}
       <button className="rb-end" title={endLabel} aria-label={endLabel} onClick={() => { if (!owner) leave(); else if (confirm(t('confirm_end'))) adminAct('end'); }}>
         <Icon n={owner ? 'end' : 'leave'} size={18} flip={!owner} /><span>{owner ? t('tbs_end') : t('tbs_leave')}</span>
@@ -68,7 +69,7 @@ function Toolbar() {
   const t = useT();
   const { role, locked, perm, gperm, settings, setSettings } = useGame();
   const media = useGame((s) => s.media);
-  const proj = useGame((s) => s.proj);
+  const proj = useGame((s) => s.proj), myHand = useGame((s) => !!s.players[s.myId]?.hand);
   const { panel, togglePanel, setProjFull } = useUI();
   const staff = role === 'owner' || role === 'mod';
   const can = (w: 'mic' | 'cam' | 'screen') => role === 'owner' || perm[w];
@@ -86,6 +87,7 @@ function Toolbar() {
         <B ic={media.mic ? 'mic' : 'mic-off'} title={t('tb_mic')} label={t('tbs_mic')} live={media.mic} muted={!media.mic} off={!can('mic')} onClick={() => void toggleMic()} />
         <B ic={media.cam ? 'camera' : 'camera-off'} title={t('tb_cam')} live={media.cam} muted={!media.cam} off={!can('cam')} onClick={() => (media.cam ? void toggleCam(false) : useUI.getState().setCamPreview(true))} />
         {canShareScreen() && <B ic="screen" title={t('tb_share')} label={t('tbs_share')} live={media.screen} off={!can('screen')} onClick={() => void toggleScreen()} />}
+        <B ic="hand" title={t('hand')} on={myHand} onClick={() => sendHand(!myHand)} />
         <i className="sep" />
         <B ic="people" title={t('tb_people')} on={panel === 'people'} onClick={() => open('people')} />
         <B ic="chat" title={t('tb_chat')} on={panel === 'chat'} onClick={() => open('chat')} badge={panel === 'chat' ? 0 : Math.max(0, unread - seen)} />
@@ -103,6 +105,8 @@ function Toolbar() {
     </>
   );
 }
+
+function RecChip() { const t = useT(); return useGame((s) => s.rec) ? <div className="voicechip rec">● {t('rec_on')}</div> : null; }
 
 /** شريط يبيّن من يسمعك الآن: جلسة خاصة، طاولة، أو صوت محيطي */
 function VoiceChip() {
@@ -127,6 +131,7 @@ export default function Hud() {
         {conn.status === 'reconnecting' && <div className="reconnect">{t('reconnecting')}</div>}
         <Toast />
         <VoiceChip />
+        <RecChip />
         <GameHud />
         <Suspense fallback={null}><RaceHud /></Suspense>
         <Tiles />

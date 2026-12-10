@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 const PW = 'test-pass-12345';
-const srv = spawn('node', ['server/index.mjs'], { env: { ...process.env, PORT: '3999', ADMIN_PASSWORD: PW, NO_LIVEKIT: '1' }, stdio: 'ignore' });
+const srv = spawn('node', ['server/index.mjs'], { env: { ...process.env, PORT: '3999', ADMIN_PASSWORD: PW, NO_LIVEKIT: '1', MAX_PLAYERS: '20' }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1200));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 const client = () => new Promise((res) => { const ws = new WebSocket('ws://localhost:3999/ws'); ws.msgs = []; ws.on('message', (d) => ws.msgs.push(JSON.parse(d))); ws.on('open', () => res(ws)); });

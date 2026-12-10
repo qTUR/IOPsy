@@ -16,7 +16,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const PORT = Number(process.env.PORT || 3002);
-const MAX_PLAYERS = 20;
+const MAX_PLAYERS = Number(process.env.MAX_PLAYERS || 200); // مجرَّب بروبوتات حتى 180 (server/loadtest.mjs، tools/crowd.mjs)
+const JOIN_RATE = Math.max(120, MAX_PLAYERS * 3); // حضور جهة كاملة قد يدخلون من عنوان واحد (شبكة مكتب)
 const RESUME_GRACE_MS = 25_000;
 const OWNER_GRACE_MS = 10 * 60_000;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -145,7 +146,7 @@ function handleDraw(room, p, m) {
     return send(p.ws, { t: 'draw', a: 'word', word: DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)] });
   }
 }
-const pub = (p) => ({ id: p.id, name: p.name, look: p.look, role: p.role, x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit, on: !p.gone, perm: effPerm(null, p) });
+const pub = (p) => ({ id: p.id, name: p.name, look: p.look, role: p.role, hand: !!p.hand, x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit, on: !p.gone, perm: effPerm(null, p) });
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 function toRoom(room, m, exceptId) { const s = JSON.stringify(m); for (const p of room.players.values()) if (!p.gone && p.id !== exceptId && p.ws?.readyState === 1) p.ws.send(s); }
 const isStaff = (p) => p.role === 'owner' || p.role === 'mod';
@@ -192,7 +193,7 @@ function endRoom(room, why = 'ended') {
 }
 async function welcome(room, p) {
   const lk = livekitRunning() ? { token: await makeToken(room.code, p, effPerm(room, p)) } : null;
-  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, focus: !!room.focus, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
+  return { t: 'welcome', id: p.id, token: p.token, code: room.code, role: p.role, locked: room.locked, focus: !!room.focus, rec: !!room.rec, brand: room.brand ?? null, players: [...room.players.values()].map(pub), max: MAX_PLAYERS, gperm: room.gperm, proj: room.proj, voice: voiceMsg(room), chess: chessMsg(room), lk, now: Date.now(), games: gamesSnapshot(room) };
 }
 
 // ---------- HTTP ----------
@@ -219,6 +220,16 @@ const server = http.createServer(async (req, res) => {
     if (!hit('up:' + owner.id, 20, 60_000)) return json(res, 429, { error: 'rate' });
     try { const q = new URL(req.url, 'http://x').searchParams; return json(res, 200, await handleUpload(req, owner.room, q.get('kind'), q.get('name'))); }
     catch (e) { return json(res, 400, { error: e.message || 'failed' }); }
+  }
+  if (url === '/api/brand' && req.method === 'POST') { // هوية الجهة: اسم + لون + شعار صغير (data URL)
+    const owner = ownerFromReq(req); if (!owner) return json(res, 403, { error: 'forbidden' });
+    if (!hit('br:' + owner.id, 10, 60_000)) return json(res, 429, { error: 'rate' });
+    try {
+      const b = await readJson(req, 300_000), room = rooms.get(owner.room);
+      const name = String(b.name || '').trim().slice(0, 40), color = /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#e3b45a';
+      const logo = typeof b.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logo) ? b.logo : '';
+      room.brand = name ? { name, color, logo } : null; toRoom(room, { t: 'brand', brand: room.brand }); return json(res, 200, { ok: true });
+    } catch (e) { return json(res, 400, { error: e.message || 'failed' }); }
   }
   if (url === '/api/pdf-link' && req.method === 'POST') {
     const owner = ownerFromReq(req); if (!owner) return json(res, 403, { error: 'forbidden' });
@@ -307,6 +318,7 @@ async function handleAct(room, p, m) {
     case 'lock': case 'unlock': if (!owner) return deny(); room.locked = m.a === 'lock'; return toRoom(room, { t: 'locked', v: room.locked });
     case 'voice': if (!owner) return deny(); room.voiceMode = m.v === 'near' ? 'near' : 'global'; return toRoom(room, voiceMsg(room));
     case 'callall': if (!owner) return deny(); room.callAll = !!m.v; return toRoom(room, voiceMsg(room));
+    case 'rec': if (!owner) return deny(); room.rec = !!m.v; return toRoom(room, { t: 'rec', v: room.rec }); // إعلام الجميع بأن الجلسة تُسجَّل
     case 'groupcap': if (!owner) return deny(); room.groupCap = clamp(parseInt(m.n, 10) || 6, 2, 12); return toRoom(room, voiceMsg(room));
     case 'end': if (!owner) return deny(); return endRoom(room, 'ended');
     case 'promote': case 'demote': {
@@ -395,7 +407,7 @@ function handleProj(room, p, m) {
 wss.on('connection', (ws, req) => {
   const ip = ipOf(req);
   ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
-  if (!hit('conn:' + ip, 120, 60_000)) { ws.close(4429, 'rate'); return; }
+  if (!hit('conn:' + ip, JOIN_RATE, 60_000)) { ws.close(4429, 'rate'); return; }
 
   ws.on('message', async (raw) => {
     let m; try { m = JSON.parse(raw); } catch { return; }
@@ -413,7 +425,7 @@ wss.on('connection', (ws, req) => {
         return send(ws, await welcome(room, me));
       }
       if (m.t === 'join') {
-        if (!hit('join:' + ip, 120, 60_000)) return send(ws, { t: 'err', c: 'rate' });
+        if (!hit('join:' + ip, JOIN_RATE, 60_000)) return send(ws, { t: 'err', c: 'rate' });
         const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
         const room = rooms.get(code);
         if (!room) return send(ws, hit('bad:' + ip, 10, 60_000) ? { t: 'err', c: 'bad_code' } : { t: 'err', c: 'rate' });
@@ -464,6 +476,11 @@ wss.on('connection', (ws, req) => {
         const r = m.g === 'siga' ? handleSiga(room, p, m, bc) : m.g === 'hs' ? handleHs(room, p, m, bc) : m.g === 'race' ? handleRace(room, p, m, bc) : null;
         if (r && r.err) send(ws, { t: 'err', c: r.err });
         return;
+      }
+      case 'hand': { // رفع اليد: لنفسه، والمشرف يُنزل يد غيره
+        const tg = m.id && m.id !== p.id ? room.players.get(String(m.id)) : p;
+        if (!tg || (tg !== p && (!isStaff(p) || m.v)) || !hit('hd:' + p.id, 10, 5000)) return;
+        tg.hand = !!m.v; return toRoom(room, { t: 'hand', id: tg.id, v: tg.hand });
       }
       case 'draw': return handleDraw(room, p, m);
       case 'chess': return handleChess(room, p, m);

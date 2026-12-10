@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import Avatar, { AvatarHandle } from './Avatar';
 import Tag from './Tag';
-import { live, useGame, type Remote } from '../store';
+import { live, useGame, type Gfx, type Remote } from '../store';
 import { bus } from '../net';
 import { player } from './Player';
 import type { EmoteName } from './avatarBuilder';
@@ -11,7 +11,19 @@ import type { EmoteName } from './avatarBuilder';
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 /** شخصية لاعب آخر: تتحرك بسلاسة نحو آخر موضع وصل من الخادم */
-function RemoteAvatar({ p }: { p: Remote }) {
+// عدد الشخصيات الكاملة (الأقرب إليّ)؛ الباقي يُرسم مجسّمًا مبسّطًا بلا عظام ولا اسم حتى لا يثقل المشهد مع الأعداد الكبيرة
+const FULL: Record<Gfx, number> = { high: 24, low: 12, min: 6 };
+const farBody = new THREE.CapsuleGeometry(0.25, 0.95, 4, 10), farHead = new THREE.SphereGeometry(0.17, 12, 10), farCloth = new THREE.SphereGeometry(0.21, 12, 10);
+const mat = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+const farSkin = mat('#d9a880');
+// [ثوب/عباءة، غطاء الرأس] لكل شكل: رجل 1، رجل 2، امرأة 1، امرأة 2
+const farLook = { m0: [mat('#efe9dc'), mat('#c8453f')], m1: [mat('#c9b48e'), mat('#f2efe8')], f0: [mat('#17151a'), mat('#17151a')], f1: [mat('#1e2a52'), mat('#e6dcc8')] };
+function FarFigure({ g, c }: { g: 'm' | 'f'; c: number }) {
+  const [body, cloth] = farLook[`${g}${c === 1 ? 1 : 0}` as keyof typeof farLook];
+  return <><mesh geometry={farBody} material={body} position={[0, 0.74, 0]} /><mesh geometry={farHead} material={farSkin} position={[0, 1.58, 0]} /><mesh geometry={farCloth} material={cloth} position={[0, 1.61, -0.07]} /></>;
+}
+
+function RemoteAvatar({ p, full }: { p: Remote; full: boolean }) {
   const g = useRef<THREE.Group>(null);
   const av = useRef<AvatarHandle>(null);
   const first = useRef(true);
@@ -37,8 +49,8 @@ function RemoteAvatar({ p }: { p: Remote }) {
   });
   return (
     <group ref={g}>
-      <Avatar key={key} ref={av} look={p.look} />
-      <Tag id={p.id} name={p.name} role={p.role} away={!p.on} hidden={hidden} />
+      {full ? <Avatar key={key} ref={av} look={p.look} /> : <FarFigure g={p.look.g} c={p.look.c} />}
+      <Tag id={p.id} name={p.name} role={p.role} away={!p.on} hidden={hidden || !full} />
     </group>
   );
 }
@@ -46,5 +58,15 @@ function RemoteAvatar({ p }: { p: Remote }) {
 export default function RemotePlayers() {
   const players = useGame((s) => s.players);
   const me = useGame((s) => s.myId);
-  return <>{Object.values(players).filter((p) => p.id !== me).map((p) => <RemoteAvatar key={p.id} p={p} />)}</>;
+  const gfx = useGame((s) => s.settings.gfx);
+  const [near, setNear] = useState<Set<string> | null>(null), acc = useRef(0);
+  useFrame((_, dt) => {
+    acc.current += dt; if (acc.current < 0.5) return; acc.current = 0;
+    const ids = Object.keys(players).filter((id) => id !== me), k = FULL[gfx];
+    if (ids.length <= k) { if (near) setNear(null); return; }
+    const d = (id: string) => { const t = live.get(id); return t ? Math.hypot(t.x - player.pos.x, t.z - player.pos.z) : 1e9; };
+    const top = ids.sort((a, b) => d(a) - d(b)).slice(0, k);
+    if (!near || top.some((id) => !near.has(id))) setNear(new Set(top));
+  });
+  return <>{Object.values(players).filter((p) => p.id !== me).map((p) => <RemoteAvatar key={p.id} p={p} full={!near || near.has(p.id)} />)}</>;
 }

@@ -1,5 +1,5 @@
 import { useGame, type Role } from '../store';
-import { act, adminAct } from '../net';
+import { act, adminAct, sendHand } from '../net';
 import { trackRefs } from '../media';
 import { useT, type Key } from '../i18n';
 import { useUI } from './uiStore';
@@ -29,11 +29,12 @@ export default function People() {
           return (
             <li key={p.id} className={p.on ? '' : 'off'}>
               <span className={'dot' + (p.on ? '' : ' off') + (speaking[p.id] ? ' talk' : '')} />
-              <span className="nm">{p.name}{p.id === myId ? ` (${t('you')})` : ''}</span>
+              <span className="nm">{p.hand ? '✋ ' : ''}{p.name}{p.id === myId ? ` (${t('you')})` : ''}</span>
               <span className={'media-ic' + (micOn[p.id] ? ' live' : '')}><Icon n={micOn[p.id] ? 'mic' : 'mic-off'} size={15} />{hasCam && <Icon n="camera" size={15} />}{hasScr && <Icon n="screen" size={15} />}</span>
               <span className={'role r-' + p.role}>{t(ROLE_KEY[p.role])}</span>
               <span className="acts">
                 {p.id !== myId && <Act ic="chat" title={t('dm')} onClick={() => setDmTo(p.id)} />}
+                {staff && p.hand && p.id !== myId && <Act ic="hand" title={t('hand_lower')} onClick={() => sendHand(false, p.id)} />}
                 {canAct && micOn[p.id] && <Act ic="mic-off" title={t('mute')} onClick={() => act('mute', { id: p.id })} />}
                 {canAct && hasCam && <Act ic="camera-off" title={t('stop_cam')} onClick={() => act('stop', { id: p.id, what: 'cam' })} />}
                 {canAct && hasScr && <Act ic="screen-off" title={t('stop_screen')} onClick={() => act('stop', { id: p.id, what: 'screen' })} />}

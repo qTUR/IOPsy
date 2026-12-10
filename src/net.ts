@@ -30,7 +30,7 @@ function applyWelcome(m: any) {
   live.clear();
   for (const p of m.players) { players[p.id] = mkRemote(p); live.set(p.id, { x: p.x, z: p.z, ry: p.ry, mv: p.mv, sit: p.sit }); }
   const mine = players[m.id];
-  useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, focus: !!m.focus, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ, voice: m.voice ?? IDLE_VOICE });
+  useGame.setState({ myId: m.id, token: m.token, role: m.role, roomCode: m.code, locked: m.locked, focus: !!m.focus, rec: !!m.rec, brand: m.brand ?? null, max: m.max ?? 20, players, phase: 'play', conn: { status: 'in' }, chat: [], perm: mine?.perm ?? { mic: true, cam: true, screen: false }, gperm: m.gperm, proj: m.proj ?? IDLE_PROJ, voice: m.voice ?? IDLE_VOICE });
   setSkew(m.now);
   if (m.chess) { const { t: _t, ...st } = m.chess; void _t; useChess.setState(st); }
   useGame.setState({ games: { siga: m.games?.siga ?? null, hs: m.games?.hs ?? IDLE_HS, race: m.games?.race ?? IDLE_RACE } });
@@ -71,6 +71,9 @@ function handle(m: any) {
     }
     case 'locked': useGame.setState({ locked: m.v }); break;
     case 'focus': useGame.setState({ focus: !!m.v }); break;
+    case 'rec': useGame.setState({ rec: !!m.v }); break;
+    case 'brand': useGame.setState({ brand: m.brand ?? null }); break;
+    case 'hand': { const p = S.players[m.id]; if (!p) break; useGame.setState({ players: { ...S.players, [m.id]: { ...p, hand: !!m.v } } }); if (m.v && m.id !== S.myId && S.role !== 'user') S.notify(`✋ ${p.name} ${t('hand_raised')}`); break; }
     case 'draw': onDraw(m); break;
     case 'chess': { const { t: _t, ...st } = m; void _t; useChess.setState(st); break; }
     case 'voice': useGame.setState({ voice: { call: m.call, mode: m.mode, zones: m.zones, in: m.in } }); break;
@@ -96,7 +99,7 @@ function handle(m: any) {
 function toLobby(msg: string) {
   useGame.setState({ games: { siga: null, hs: IDLE_HS, race: IDLE_RACE } });
   sessionStorage.removeItem(TOKEN_KEY); live.clear(); disconnectMedia();
-  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', focus: false, token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, conn: { status: 'idle', error: msg || undefined } });
+  useGame.setState({ phase: 'join', myId: '', role: 'user', roomCode: '', focus: false, rec: false, brand: null, token: '', players: {}, chat: [], says: {}, proj: IDLE_PROJ, voice: IDLE_VOICE, conn: { status: 'idle', error: msg || undefined } });
 }
 
 function open(first: object): Promise<void> {
@@ -145,6 +148,7 @@ const send = (m: object) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m
 /** آخر موضع لي (لحساب من أسمع) */
 export const myPos = { x: 0, z: 16 };
 export const sendMove = (x: number, z: number, ry: number, mv: boolean, sit: boolean) => { myPos.x = x; myPos.z = z; send({ t: 'm', x, z, ry, mv: mv ? 1 : 0, sit: sit ? 1 : 0 }); };
+export const sendHand = (v: boolean, id?: string) => send({ t: 'hand', v, id });
 export const sendChess = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'chess', a, ...extra });
 export const sendDraw = (a: string, extra: Record<string, unknown> = {}) => send({ t: 'draw', a, ...extra });
 export const sendChat = (text: string) => send({ t: 'chat', text });

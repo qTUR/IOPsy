@@ -191,5 +191,15 @@ function applyHearing() {
     (audioEls.get(rp.identity) || []).forEach((e) => { e.volume = base * (e.dataset.src === 'microphone' ? g : 1); });
   });
 }
-// shortcut: الخصوصية تُفرض في العميل؛ عميل معدَّل قد يشترك بنفسه. للترقية: صلاحيات اشتراك من الخادم عبر LiveKit.
-setInterval(applyHearing, 250);
+/** خصوصية مفروضة من خادم الوسائط: وأنا في جلسة خاصة لا يُسمح بالاشتراك في مساراتي إلا لمن معي فيها (عميل معدَّل لا يتجاوزها) */
+let permKey = '', permRoom: Room | null = null;
+function applyPublishPrivacy() {
+  const r = room; if (!r) return; if (r !== permRoom) { permRoom = r; permKey = ''; }
+  const S = useGame.getState(), v = S.voice, z = v.in[S.myId];
+  const priv = !v.call && v.zones.find((q) => q.id === z)?.kind === 'private';
+  const allowed = priv ? Object.keys(v.in).filter((id) => id !== S.myId && v.in[id] === z).sort() : null;
+  const key = allowed ? 'p:' + allowed.join(',') : '*'; if (key === permKey) return; permKey = key;
+  r.localParticipant.setTrackSubscriptionPermissions(!allowed, (allowed ?? []).map((participantIdentity) => ({ participantIdentity, allowAll: true })));
+}
+export const localMicTrack = () => (room && LK ? room.localParticipant.getTrackPublication(LK.Track.Source.Microphone)?.track?.mediaStreamTrack ?? null : null);
+setInterval(() => { applyHearing(); applyPublishPrivacy(); }, 250);

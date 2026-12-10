@@ -8,4 +8,4 @@ logging:
   level: info
 room:
   empty_timeout: 300
-  max_participants: 25
+  max_participants: 210

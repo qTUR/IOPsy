@@ -1,5 +1,8 @@
 import { useGame, type Perm } from '../store';
+import { useState } from 'react';
 import { act } from '../net';
+import { setBrand } from '../api';
+import { inviteIcs, startRecording, stopRecording } from '../record';
 import { useT, type Key } from '../i18n';
 import Icon, { PanelHead, type IconName } from './Icon';
 
@@ -12,7 +15,12 @@ const KINDS: { w: keyof Perm; ic: IconName; off: IconName; key: Key; gkey: Key }
 /** لوحة إدارة الوسائط (للمدير والمشرفين): كتم الجميع + تقييد الميكروفون/الكاميرا/المشاركة */
 export default function Manage() {
   const t = useT();
-  const { players, myId, role, gperm, voice, focus } = useGame();
+  const { players, myId, role, gperm, voice, focus, rec, brand, roomCode, notify } = useGame();
+  const [when, setWhen] = useState(''), [bn, setBn] = useState(brand?.name ?? ''), [bc, setBc] = useState(brand?.color ?? '#e3b45a'), [logo, setLogo] = useState(brand?.logo ?? '');
+  const toggleRec = async () => { if (rec) return stopRecording(); if (await startRecording(() => act('rec', { v: false }))) act('rec', { v: true }); };
+  const invite = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([inviteIcs(new Date(when), `${location.origin}/?code=${roomCode}`, bn || 'IOPsy')], { type: 'text/calendar' })); a.download = 'IOPsy.ics'; a.click(); };
+  const pickLogo = (f?: File) => { if (!f) return; const i = new Image(); i.onload = () => { const k = Math.min(1, 256 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height); setLogo(c.toDataURL('image/png')); URL.revokeObjectURL(i.src); }; i.src = URL.createObjectURL(f); };
+  const saveBrand = (clear = false) => { if (clear) { setBn(''); setLogo(''); } setBrand(clear ? { name: '', color: bc, logo: '' } : { name: bn, color: bc, logo }).then(() => notify(t('brand_saved'))).catch((e) => notify((e as Error).message, 'warn')); };
   const gcap = voice.zones.find((z) => z.id === 'group')?.cap ?? 6;
   const targets = Object.values(players).filter((p) => p.id !== myId && (role === 'owner' ? p.role !== 'owner' : p.role === 'user'));
   return (
@@ -39,6 +47,18 @@ export default function Manage() {
           <div className="sw-row"><span><Icon n="people" size={18} />{t('group_cap')}</span>
             <div className="stepper"><button aria-label="−" disabled={gcap <= 2} onClick={() => act('groupcap', { n: gcap - 1 })}>−</button><b>{gcap}</b><button aria-label="+" disabled={gcap >= 12} onClick={() => act('groupcap', { n: gcap + 1 })}>+</button></div>
           </div>
+        </div>}
+        {role === 'owner' && <div className="mg-sec">
+          <button className={'bigbtn recbtn' + (rec ? ' on' : '')} aria-pressed={rec} onClick={() => void toggleRec()}><Icon n={rec ? 'stop' : 'film'} size={18} />{t(rec ? 'rec_stop' : 'rec_start')}</button>
+          <div className="sw-row"><span><Icon n="link" size={18} />{t('invite_when')}</span><input className="mg-in" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /></div>
+          <button className="bigbtn" disabled={!when} onClick={invite}><Icon n="doc" size={18} />{t('invite_ics')}</button>
+          <small className="mg-hint">{t('invite_hint')}</small>
+        </div>}
+        {role === 'owner' && <div className="mg-sec brandsec">
+          <div className="sw-row"><span><Icon n="flag" size={18} />{t('brand_title')}</span><input className="mg-color" type="color" value={bc} onChange={(e) => setBc(e.target.value)} aria-label={t('brand_color')} /></div>
+          <input className="mg-in wide" value={bn} maxLength={40} placeholder={t('brand_name')} onChange={(e) => setBn(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+          <label className="bigbtn filebtn"><Icon n="doc" size={18} />{logo ? t('brand_logo_change') : t('brand_logo')}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pickLogo(e.target.files?.[0])} /></label>
+          <div className="mg-row2"><button className="bigbtn gold" disabled={!bn.trim()} onClick={() => saveBrand()}>{t('brand_save')}</button>{brand && <button className="bigbtn" onClick={() => saveBrand(true)}>{t('brand_clear')}</button>}</div>
         </div>}
         <div className="mg-list">
           {targets.length === 0 && <div className="empty"><Icon n="people" size={28} /><p>{t('mng_empty')}</p></div>}

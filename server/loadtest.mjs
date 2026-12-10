@@ -1,8 +1,8 @@
 // اختبار حمل خادم الغرف: مدير + 19 مشاركًا (20) يتحركون ويدردشون. node server/loadtest.mjs [seconds]
 import { spawn, execFileSync } from 'node:child_process';
 import { WebSocket } from 'ws';
-const SECS = Number(process.argv[2] || 20), N = 20, PORT = 3998, PW = 'load-pass-12345';
-const srv = spawn('node', ['server/index.mjs'], { env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: PW, NO_LIVEKIT: '1' }, stdio: 'ignore' });
+const SECS = Number(process.argv[2] || 20), N = Number(process.argv[3] || 20), PORT = 3998, PW = 'load-pass-12345';
+const srv = spawn('node', ['server/index.mjs'], { env: { ...process.env, PORT: String(PORT), ADMIN_PASSWORD: PW, NO_LIVEKIT: '1', MAX_PLAYERS: String(N) }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1200));
 const cpuOf = (pid) => Number(execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).CPU`]).toString().trim().replace(',', '.'));
 const memOf = (pid) => Math.round(Number(execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).WorkingSet64`]).toString().trim()) / 1048576);
@@ -36,5 +36,5 @@ console.log(`المدة ${secs.toFixed(0)}ث | وحدة المعالجة للخ�
 console.log(`رسائل الحالة لكل متصل: ${(bots.reduce((a, b) => a + b.stateMsgs, 0) / bots.length / secs).toFixed(1)}/ث | فاصل بين التحديثات: وسيط ${p(0.5).toFixed(0)}ms، p95 ${p(0.95).toFixed(0)}ms، p99 ${p(0.99).toFixed(0)}ms`);
 console.log(`حركة الشبكة من الخادم: ${(totalBytes / secs / 1024).toFixed(0)} KB/ث إجمالًا (${(totalBytes / secs / 1024 / bots.length).toFixed(1)} KB/ث لكل متصل) | رسائل دردشة مستلمة/متصل: ${(bots.reduce((a, b) => a + b.chatRecv, 0) / bots.length).toFixed(0)}`);
 const ok = p(0.95) < 250 && ((cpu1 - cpu0) / secs) < 0.5;
-console.log(ok ? 'النتيجة: ممتاز لـ 20 متصلًا' : 'النتيجة: يحتاج مراجعة');
+console.log(ok ? `النتيجة: ممتاز لـ ${N} متصلًا` : 'النتيجة: يحتاج مراجعة');
 srv.kill(); process.exit(ok ? 0 : 1);

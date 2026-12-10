@@ -26,3 +26,8 @@ export async function pdfFromLink(url: string): Promise<Uploaded> {
 }
 /** ملفات الغرفة تحتاج توكن العضو */
 export const fileUrl = (url: string) => `${API}${url}?k=${encodeURIComponent(useGame.getState().token)}`;
+
+export async function setBrand(b: { name: string; color: string; logo: string }) {
+  const r = await fetch(`${API}/api/brand`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': useGame.getState().token }, body: JSON.stringify(b) });
+  if (!r.ok) throw fail((await r.json().catch(() => ({}))).error ?? '');
+}
