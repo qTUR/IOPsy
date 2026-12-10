@@ -14,7 +14,7 @@ await page.click('.tabs button:nth-child(2)'); await page.fill('input:not([type=
 await page.waitForSelector('.roombar'); const code = (await page.textContent('.rb-code b')).trim();
 const bots = [];
 const add = (n) => Promise.all(Array.from({ length: n }, (_, k) => new Promise((res) => {
-  const i = bots.length + k, ws = new WebSocket(`ws://localhost:${PORT}/ws`), b = { ws, a: Math.random() * 6.28, x: Math.random() * 40 - 20, z: Math.random() * 30 - 5 };
+  const i = bots.length + k, ws = new WebSocket(`ws://localhost:${PORT}/ws`), b = { ws, a: Math.random() * 6.28, x: Math.random() * 84 - 42, z: Math.random() * 70 - 28 };
   ws.on('open', () => ws.send(JSON.stringify({ t: 'join', code, name: 'ضيف ' + i, look: { g: i % 2 ? 'f' : 'm', c: i % 4 > 1 ? 1 : 0 } })));
   ws.on('message', (d) => { if (JSON.parse(d).t === 'welcome') res(b); });
 }))).then((l) => bots.push(...l));
@@ -24,6 +24,7 @@ for (const target of [50, 100, 179]) {
   await add(target - bots.length); await new Promise((r) => setTimeout(r, 6000));
   const count = await page.evaluate(() => Object.keys(window.__store.getState().players).length);
   console.log(`${count} في الغرفة → ${await fps()} إطار/ث (جودة ${await page.evaluate(() => window.__store.getState().settings.gfx)})`);
+  await page.evaluate(() => { window.__tp(0, 23); window.__cam.yaw = 0; window.__cam.pitch = 0.3; window.__cam.dist = 11; }); await new Promise((r) => setTimeout(r, 1500));
   await page.screenshot({ path: out + `crowd_${target}.png` });
 }
 await browser.close(); srv.kill(); process.exit(0);

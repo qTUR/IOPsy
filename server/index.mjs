@@ -168,13 +168,14 @@ async function applyPerms(room, p, notifyStopped = true) {
   if (notifyStopped) for (const w of MEDIA) if (!eff[w] && (await muteSource(room.code, p.id, w))) send(p.ws, { t: 'forced', what: w });
 }
 
-function spawnPos() { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 3; return { x: Math.cos(a) * r, z: 14 + Math.sin(a) * r * 0.6 }; }
+// دائرة الدخول تتّسع مع عدد الحضور حتى لا يتكدّسوا عند المدخل (180 شخصًا ≈ نصف قطر 15م)
+function spawnPos(n = 0) { const a = Math.random() * Math.PI * 2, r = 2 + Math.sqrt(Math.random()) * (3 + Math.sqrt(n) * 0.8); return { x: Math.cos(a) * r, z: 14 + Math.sin(a) * r * 0.6 }; }
 
 function addPlayer(room, ws, name, look, role) {
   const id = String(nextId++), token = crypto.randomBytes(18).toString('base64url');
   const names = [...room.players.values()].map((p) => p.name);
   let nm = cleanName(name), k = 2; while (names.includes(nm)) nm = cleanName(name).slice(0, 13) + ' ' + k++;
-  const sp = spawnPos();
+  const sp = spawnPos(room.players.size);
   const p = { id, token, ws, name: nm, look: cleanLook(look), role, x: sp.x, z: sp.z, ry: Math.PI, mv: 0, sit: 0, room: room.code, lastChat: 0, gone: 0, dirty: true, perm: defaultPerm(role), permBy: {} };
   room.players.set(id, p); byToken.set(token, p); ws._p = p; return p;
 }
