@@ -35,7 +35,7 @@ function resolve(p: THREE.Vector3) {
     }
   }
   const d = Math.hypot(p.x, p.z);
-  if (d > 52) { p.x *= 52 / d; p.z *= 52 / d; }
+  if (d > 82) { p.x *= 82 / d; p.z *= 82 / d; }
 }
 
 const _cam = new THREE.Vector3();

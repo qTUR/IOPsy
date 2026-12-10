@@ -93,12 +93,16 @@ export function NajdiHouse({ position, size = [10, 7, 8], rotation = 0, tint = '
 }
 
 const HOUSES: { position: [number, number]; size: [number, number, number]; rotation: number; tint: string; towers?: number }[] = [
-  { position: [-52, -52], size: [16, 9, 11], rotation: 0.7, towers: 1, tint: '#d6b384' },
-  { position: [-66, -40], size: [11, 6.5, 9], rotation: 0.55, tint: '#e0c295' },
-  { position: [-42, -66], size: [10, 7.5, 9], rotation: 0.85, tint: '#cfa874' },
-  { position: [56, -50], size: [13, 8, 10], rotation: -0.7, tint: '#d9b98a', towers: 1 },
-  { position: [70, -36], size: [10, 6, 8], rotation: -0.6, tint: '#e3c79c' },
-  { position: [-66, 48], size: [12, 7, 9], rotation: 2.2, tint: '#d6b384' },
+  { position: [-76, -76], size: [16, 9, 11], rotation: 0.7, towers: 1, tint: '#d6b384' },
+  { position: [-96, -58], size: [11, 6.5, 9], rotation: 0.55, tint: '#e0c295' },
+  { position: [-61, -96], size: [10, 7.5, 9], rotation: 0.85, tint: '#cfa874' },
+  { position: [81, -73], size: [13, 8, 10], rotation: -0.7, tint: '#d9b98a', towers: 1 },
+  { position: [102, -52], size: [10, 6, 8], rotation: -0.6, tint: '#e3c79c' },
+  { position: [-96, 70], size: [12, 7, 9], rotation: 2.2, tint: '#d6b384' },
+  // الحي النجدي شمال الخيمة: ثلاثة بيوت واجهتها على الساحة
+  { position: [-20, -72], size: [12, 7, 9], rotation: 0.12, tint: '#e0c295' },
+  { position: [0, -76], size: [15, 9, 10], rotation: 0, towers: 1, tint: '#d6b384' },
+  { position: [21, -72], size: [11, 6.5, 9], rotation: -0.12, tint: '#cfa874' },
 ];
 /** قلعة طينية على مشارف الواحة + بيوت متجاورة */
 export function Village() {
@@ -133,8 +137,9 @@ const KEEP_OUT_BOXES: [number, number, number, number][] = [
   [20, 24, -4, 0], [-24, -20, 14, 18], [-27.5, -20.5, -20.5, -13.5], [22, 26, 17, 21], // جلسات الصوت الخاصة
 ];
 const KEEP_OUT_CIRCLES: [number, number, number][] = [
+  [64, 1, 3], [72, -12, 2.8], [-62, 4, 11], [-50, -8, 2.8], [10, -56, 2.8], [46, 46, 9], [58, -8, 2.5], [70, 9, 2.5], [-72, -6, 2.5], [-14, -58, 2.5], [-60, 20, 4], [-22, -2, 2.5], [15, -6, 2.5], [-12, 20, 2.5], [12, 20.5, 2.5], [28, -22, 4],
   [8, 12.5, 2.2], [20, 14, 3], [16, 2, 2.8], [-17, 7, 2.8], [-24, -8, 2.8],                                   // البئر والجِمال
-  ...([[26, -6], [30, 2], [24, 10], [34, -12], [29, 14], [37, 6], [22, -14], [33, 22], [40, -2], [-30, 12], [-34, 4], [-27, 20], [-38, 16], [-22, -26], [-30, -20]] as [number, number][]).map(([x, z]) => [x, z, 1.8] as [number, number, number]), // النخيل
+  ...([[26, -6], [30, 2], [24, 10], [34, -12], [29, 14], [37, 6], [22, -14], [33, 22], [40, -2], [-30, 12], [-34, 4], [-27, 20], [-38, 16], [-22, -26], [-30, -20], [56, -6], [61, 9], [68, -5], [73, 5], [59, 2], [-48, 18], [-70, 16], [-44, -44], [40, -50], [-30, 62], [60, 30], [-56, -30], [34, 66]] as [number, number][]).map(([x, z]) => [x, z, 1.8] as [number, number, number]), // النخيل
   ...([[-32, 34], [16, -26], [-36, -8], [42, 18], [-20, -34]] as [number, number][]).map(([x, z]) => [x, z, 2.2] as [number, number, number]), // السدر
   ...HOUSES.map((hh) => [hh.position[0], hh.position[1], Math.max(hh.size[0], hh.size[2]) * 0.72 + 1] as [number, number, number]),
 ];

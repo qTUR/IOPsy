@@ -17,7 +17,7 @@ const admin = await mk(), a = await mk(), b = await mk();
 await admin.click('.tabs button:nth-child(2)'); await admin.fill('input:not([type=password])', 'المدير'); await admin.fill('input[type=password]', PW); await admin.click('.go');
 await admin.waitForSelector('.roombar'); const code = (await admin.textContent('.rb-code b')).trim();
 for (const [pg, nm] of [[a, 'سعد'], [b, 'ريم']]) { await pg.fill('input:not(.code)', nm); await pg.fill('input.code', code); await pg.click('.go'); await pg.waitForSelector('.roombar'); }
-ok(await until(a, () => window.__store.getState().voice.zones.length === 9), 'الجلسات التسع تصل للمشارك');
+ok(await until(a, () => window.__store.getState().voice.zones.length === 15), 'الجلسات الخمس عشرة تصل للمشارك');
 await tp(a, 22, -2); await tp(b, 22.5, -1.7);
 ok(await until(admin, () => Object.values(window.__store.getState().voice.in).filter((v) => v === 'duo1').length === 2), 'اثنان داخل الجلسة الخاصة (عند الجميع)');
 ok(await until(a, () => !!document.querySelector('.voicechip.in')), 'شريط «أنت في جلسة خاصة» يظهر');

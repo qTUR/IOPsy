@@ -1,4 +1,5 @@
 import VoiceZones from './VoiceZones';
+import Districts from './Districts';
 import BrandSign from './BrandSign';
 import { lazy, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -109,8 +110,8 @@ export default function World({ onReady }: { onReady?: () => void }) {
       <hemisphereLight args={['#b7c4e8', '#e0a878', 0.85]} />
       <directionalLight
         ref={sun} position={SUN} intensity={3.4} color="#ffcf9a" castShadow={!min}
-        shadow-mapSize={gfx === 'high' ? [2048, 2048] : [1024, 1024]} shadow-bias={-0.0002} shadow-normalBias={0.035} shadow-radius={3}
-        shadow-camera-left={-42} shadow-camera-right={42} shadow-camera-top={42} shadow-camera-bottom={-42} shadow-camera-near={10} shadow-camera-far={230}
+        shadow-mapSize={gfx === 'high' ? [4096, 4096] : [2048, 2048]} shadow-bias={-0.0002} shadow-normalBias={0.035} shadow-radius={3}
+        shadow-camera-left={-88} shadow-camera-right={88} shadow-camera-top={88} shadow-camera-bottom={-88} shadow-camera-near={10} shadow-camera-far={230}
       />
       <Ground />
       <Mountains />
@@ -125,6 +126,7 @@ export default function World({ onReady }: { onReady?: () => void }) {
       {phase === 'play' && <SigaBoard />}
       {phase === 'play' && <VoiceZones />}
       {phase === 'play' && <BrandSign />}
+      <Districts />
       <RaceTrack />
       <Camel position={[16, 0, 2]} rotation={-1.2} />
       <Camel position={[-17, 0, 7]} rotation={1.9} anim="Idle_02" />

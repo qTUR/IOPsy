@@ -114,7 +114,7 @@ function VoiceChip() {
   const kind = useGame((s) => s.voice.zones.find((z) => z.id === s.voice.in[s.myId])?.kind), mode = useGame((s) => s.voice.mode), call = useGame((s) => s.voice.call);
   if (call) return <div className="voicechip in"><Icon n="unlock" size={15} />{t('call_chip')}</div>;
   if (!kind && mode !== 'near') return null;
-  return <div className={'voicechip' + (kind ? ' in' : '')}><Icon n={kind === 'private' ? 'lock' : 'sound-on'} size={15} />{t(kind === 'private' ? 'vz_in_private' : kind === 'near' ? 'vz_in_near' : 'voice_near_on')}</div>;
+  return <div className={'voicechip' + (kind ? ' in' : '')}><Icon n={kind === 'private' ? 'lock' : 'sound-on'} size={15} />{t(kind === 'private' ? 'vz_in_private' : kind === 'near' ? 'vz_in_near' : kind === 'stage' ? 'vz_in_stage' : 'voice_near_on')}</div>;
 }
 
 export default function Hud() {

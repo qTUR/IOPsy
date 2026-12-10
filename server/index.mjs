@@ -21,7 +21,7 @@ const JOIN_RATE = Math.max(120, MAX_PLAYERS * 3); // حضور جهة كاملة 
 const RESUME_GRACE_MS = 25_000;
 const OWNER_GRACE_MS = 10 * 60_000;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const BOUND = 52;
+const BOUND = 82;
 const MEDIA = ['mic', 'cam', 'screen'];
 // عند نشر الواجهة على نطاق آخر (Cloudflare Pages): ALLOWED_ORIGIN=https://iopsy.pages.dev (يمكن فصل عدة نطاقات بفاصلة)
 const ORIGINS = (process.env.ALLOWED_ORIGIN || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -88,6 +88,12 @@ const ZONES = [
   { id: 'duo4', kind: 'private', x: 15, z: -6, h: 1.5, cap: 2 },
   { id: 'duo5', kind: 'private', x: -12, z: 20, h: 1.5, cap: 2 },
   { id: 'duo6', kind: 'private', x: 12, z: 20.5, h: 1.5, cap: 2 },
+  { id: 'duo7', kind: 'private', x: 58, z: -8, h: 1.5, cap: 2 },
+  { id: 'duo8', kind: 'private', x: 70, z: 9, h: 1.5, cap: 2 },
+  { id: 'duo9', kind: 'private', x: -72, z: -6, h: 1.5, cap: 2 },
+  { id: 'duo10', kind: 'private', x: -14, z: -58, h: 1.5, cap: 2 },
+  { id: 'group3', kind: 'private', x: -60, z: 20, h: 3, cap: 6 },
+  { id: 'stage', kind: 'stage', x: 46, z: 48, h: 2, cap: 4 }, // المنصة: من عليها يسمعه الجميع ولو كان الصوت محيطيًا
   { id: 'group2', kind: 'private', x: 28, z: -22, h: 3, cap: 6 }, // قروب ثانٍ بلا لوحة رسم (الرسم مربوط بـ group)
 ];
 const zoneCap = (room, z) => (z.id.startsWith('group') ? room.groupCap : z.cap);

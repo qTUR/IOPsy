@@ -5,7 +5,7 @@ export type Role = 'owner' | 'mod' | 'user';
 export type Perm = { mic: boolean; cam: boolean; screen: boolean };
 export interface Remote { id: string; name: string; look: Look; role: Role; on: boolean; perm: Perm; hand?: boolean }
 export interface Brand { name: string; color: string; logo: string }
-export interface Zone { id: string; kind: 'private' | 'near'; x: number; z: number; h: number; cap: number }
+export interface Zone { id: string; kind: 'private' | 'near' | 'stage'; x: number; z: number; h: number; cap: number }
 export interface Voice { call?: string; mode: 'global' | 'near'; zones: Zone[]; in: Record<string, string> }
 export const IDLE_VOICE: Voice = { mode: 'global', zones: [], in: {} };
 export interface ChatMsg { id: string; name: string; text: string; ts: number; dm?: { to: string; toName: string } }
